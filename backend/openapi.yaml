@@ -143,6 +143,143 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
           description: ''
+  /api/orgs/{org_id}/stores/:
+    get:
+      operationId: orgs_stores_list
+      description: |-
+        Activates the tenant context for `org_id` inside the request transaction.
+
+        Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Store'
+          description: ''
+    post:
+      operationId: orgs_stores_create
+      description: |-
+        Activates the tenant context for `org_id` inside the request transaction.
+
+        Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Store'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Store'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Store'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Store'
+          description: ''
+  /api/orgs/{org_id}/stores/{id}/:
+    get:
+      operationId: orgs_stores_retrieve
+      description: |-
+        Activates the tenant context for `org_id` inside the request transaction.
+
+        Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este store.
+        required: true
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Store'
+          description: ''
+    patch:
+      operationId: orgs_stores_partial_update
+      description: |-
+        Activates the tenant context for `org_id` inside the request transaction.
+
+        Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este store.
+        required: true
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStore'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedStore'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedStore'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Store'
+          description: ''
 components:
   schemas:
     Detail:
@@ -245,6 +382,23 @@ components:
       - new_password
       - token
       - uid
+    PatchedStore:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        timezone:
+          type: string
+          maxLength: 64
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
     RoleEnum:
       enum:
       - owner
@@ -255,6 +409,27 @@ components:
         * `owner` - Owner
         * `member` - Member
         * `viewer` - Viewer
+    Store:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        timezone:
+          type: string
+          maxLength: 64
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
   securitySchemes:
     cookieAuth:
       type: apiKey

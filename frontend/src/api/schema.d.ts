@@ -116,6 +116,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{org_id}/stores/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Activates the tenant context for `org_id` inside the request transaction.
+         *
+         *     Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
+         */
+        get: operations["orgs_stores_list"];
+        put?: never;
+        /**
+         * @description Activates the tenant context for `org_id` inside the request transaction.
+         *
+         *     Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
+         */
+        post: operations["orgs_stores_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{org_id}/stores/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Activates the tenant context for `org_id` inside the request transaction.
+         *
+         *     Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
+         */
+        get: operations["orgs_stores_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * @description Activates the tenant context for `org_id` inside the request transaction.
+         *
+         *     Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
+         */
+        patch: operations["orgs_stores_partial_update"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -163,6 +215,14 @@ export interface components {
             token: string;
             new_password: string;
         };
+        PatchedStore: {
+            /** Format: uuid */
+            readonly id?: string;
+            name?: string;
+            timezone?: string;
+            /** Format: date-time */
+            readonly created_at?: string;
+        };
         /**
          * @description * `owner` - Owner
          *     * `member` - Member
@@ -170,6 +230,14 @@ export interface components {
          * @enum {string}
          */
         RoleEnum: "owner" | "member" | "viewer";
+        Store: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+            timezone?: string;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -346,6 +414,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    orgs_stores_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Store"][];
+                };
+            };
+        };
+    };
+    orgs_stores_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Store"];
+                "application/x-www-form-urlencoded": components["schemas"]["Store"];
+                "multipart/form-data": components["schemas"]["Store"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Store"];
+                };
+            };
+        };
+    };
+    orgs_stores_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um string UUID que identifica este store. */
+                id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Store"];
+                };
+            };
+        };
+    };
+    orgs_stores_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um string UUID que identifica este store. */
+                id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedStore"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedStore"];
+                "multipart/form-data": components["schemas"]["PatchedStore"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Store"];
                 };
             };
         };

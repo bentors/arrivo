@@ -7,6 +7,7 @@ from config.health import HealthView
 urlpatterns = [
     path("api/health/", HealthView.as_view()),
     path("api/auth/", include("accounts.urls")),
+    path("api/orgs/<uuid:org_id>/", include("stores.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
 ]
 
