@@ -28,6 +28,31 @@ Django 5.2 · Django REST Framework · Celery · Redis · PostgreSQL 17 ·
 React · TypeScript · Vite · TanStack Query · Docker Compose · Caddy ·
 GitHub Actions
 
+## Development
+
+Prerequisites: Docker (with Compose) and `make`. Everything runs in
+containers, so no local Python or Node install is needed, and no `.env` file
+either: Compose has working defaults.
+
+```bash
+make up        # start db, redis, backend, worker, beat and frontend
+```
+
+- App: <http://localhost:5173>
+- API docs: <http://localhost:8000/api/docs/>
+
+Other targets: `make down`, `make logs`, `make migrate`, `make shell`.
+
+```bash
+make check     # lint, typecheck, tests and schema drift (what CI runs)
+make schema    # after an API change: regenerate backend/openapi.yaml and
+               # the frontend types in frontend/src/api/schema.d.ts
+```
+
+After a change to `frontend/package-lock.json`, refresh the node_modules
+volume with `docker compose run --rm frontend npm ci` (the named volume does
+not refresh on rebuild).
+
 ## Documentation
 
 - [Architecture and design](docs/architecture.md)

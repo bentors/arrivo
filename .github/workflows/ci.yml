@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build backend
+      - run: docker compose up -d --wait db redis
+      - run: docker compose run --rm backend ruff check .
+      - run: docker compose run --rm backend ruff format --check .
+      - run: docker compose run --rm backend mypy .
+      - run: docker compose run --rm backend pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build frontend
+      - run: docker compose run --rm --no-deps frontend npm run lint
+      - run: docker compose run --rm --no-deps frontend npm run typecheck
+      - run: docker compose run --rm --no-deps frontend npm test
+      - run: docker compose run --rm --no-deps frontend npm run gen:api
+      - run: git diff --exit-code frontend/src/api/schema.d.ts
