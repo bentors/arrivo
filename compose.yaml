@@ -55,5 +55,18 @@ services:
     <<: *backend
     command: celery -A config beat -l info
 
+  frontend:
+    build: ./frontend
+    working_dir: /repo/frontend
+    command: npm run dev
+    volumes:
+      - .:/repo
+      - frontend_node_modules:/repo/frontend/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
 volumes:
   pgdata:
+  frontend_node_modules:
