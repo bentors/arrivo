@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from uuid import UUID
 
-from django.db import connection, transaction
+from django.db import DatabaseError, connection, transaction
 
 _org_id: ContextVar[UUID | None] = ContextVar("org_id", default=None)
 
@@ -26,19 +26,24 @@ def activate(org_id: UUID) -> None:
     _set_config(str(org_id))
 
 
+def _restore(org_id: UUID | None) -> None:
+    _org_id.set(org_id)
+    try:
+        _set_config("" if org_id is None else str(org_id))
+    except DatabaseError:
+        pass  # the transaction rollback reverts SET LOCAL anyway
+
+
 def deactivate() -> None:
-    _org_id.set(None)
-    # After a DB error in an atomic block the SQL would raise; the rollback
-    # reverts SET LOCAL anyway.
-    if not connection.needs_rollback:
-        _set_config("")
+    _restore(None)
 
 
 @contextmanager
 def tenant_context(org_id: UUID) -> Iterator[None]:
+    prev = current_org_id()
     with transaction.atomic():
         activate(org_id)
         try:
             yield
         finally:
-            deactivate()
+            _restore(prev)

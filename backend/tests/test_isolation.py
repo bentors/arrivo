@@ -55,7 +55,7 @@ def test_context_cleared_after_block(orgs):
 def test_with_check_blocks_cross_org_insert(orgs):
     a, b = orgs
     with tenant_context(a.id):
-        with pytest.raises(ProgrammingError):
+        with pytest.raises(ProgrammingError, match="row-level security"):
             with transaction.atomic():
                 Store(organization=b, name="x").save()
 
@@ -64,3 +64,12 @@ def test_tenant_manager_filters_to_current_org(orgs):
     a, _ = orgs
     with tenant_context(a.id):
         assert Store.objects.count() == 1
+
+
+def test_nested_context_restores_outer(orgs):
+    a, b = orgs
+    with tenant_context(a.id):
+        with tenant_context(b.id):
+            assert current_org_id() == b.id
+        assert current_org_id() == a.id
+        assert count("select count(*) from stores_store where organization_id = %s", a.id) == 1
