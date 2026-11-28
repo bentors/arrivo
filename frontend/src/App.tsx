@@ -1,10 +1,13 @@
 import { Route, Routes } from "react-router";
+import { OrgLayout } from "./layout/OrgLayout";
 import { RequireAuth } from "./auth/RequireAuth";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { HomeRedirect } from "./pages/HomeRedirect";
-import { InvitePlaceholder } from "./pages/InvitePlaceholder";
+import { AcceptInvitePage } from "./pages/AcceptInvitePage";
+import { ApiKeysPage } from "./pages/ApiKeysPage";
+import { InvitesPage } from "./pages/InvitesPage";
+import { StoresPage } from "./pages/StoresPage";
 import { LoginPage } from "./pages/LoginPage";
-import { OrgPlaceholder } from "./pages/OrgPlaceholder";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 
 export default function App() {
@@ -13,10 +16,14 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password/:uid/:token" element={<ResetPasswordPage />} />
-      <Route path="/invite/:token" element={<InvitePlaceholder />} />
+      <Route path="/invite/:token" element={<AcceptInvitePage />} />
       <Route element={<RequireAuth />}>
         <Route path="/" element={<HomeRedirect />} />
-        <Route path="/o/:orgId/*" element={<OrgPlaceholder />} />
+        <Route path="/o/:orgId" element={<OrgLayout />}>
+          <Route path="stores" element={<StoresPage />} />
+          <Route path="stores/:storeId/api-keys" element={<ApiKeysPage />} />
+          <Route path="invites" element={<InvitesPage />} />
+        </Route>
       </Route>
     </Routes>
   );
