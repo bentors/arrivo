@@ -1,5 +1,4 @@
-from django.db import connection
-from django.db.utils import OperationalError
+from django.db import DatabaseError, connection
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny
@@ -24,6 +23,6 @@ class HealthView(APIView):
         try:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT 1")
-        except OperationalError:
+        except DatabaseError:
             return Response({"status": "error", "database": "error"}, status=503)
         return Response({"status": "ok", "database": "ok"})
