@@ -146,10 +146,7 @@ paths:
   /api/orgs/{org_id}/stores/:
     get:
       operationId: orgs_stores_list
-      description: |-
-        Activates the tenant context for `org_id` inside the request transaction.
-
-        Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
+      description: List, create, retrieve and update the stores of an organization.
       parameters:
       - in: path
         name: org_id
@@ -172,10 +169,7 @@ paths:
           description: ''
     post:
       operationId: orgs_stores_create
-      description: |-
-        Activates the tenant context for `org_id` inside the request transaction.
-
-        Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
+      description: List, create, retrieve and update the stores of an organization.
       parameters:
       - in: path
         name: org_id
@@ -209,17 +203,14 @@ paths:
   /api/orgs/{org_id}/stores/{id}/:
     get:
       operationId: orgs_stores_retrieve
-      description: |-
-        Activates the tenant context for `org_id` inside the request transaction.
-
-        Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
+      description: List, create, retrieve and update the stores of an organization.
       parameters:
       - in: path
         name: id
         schema:
           type: string
           format: uuid
-        description: Um string UUID que identifica este store.
+        description: A UUID string identifying this store.
         required: true
       - in: path
         name: org_id
@@ -240,17 +231,14 @@ paths:
           description: ''
     patch:
       operationId: orgs_stores_partial_update
-      description: |-
-        Activates the tenant context for `org_id` inside the request transaction.
-
-        Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
+      description: List, create, retrieve and update the stores of an organization.
       parameters:
       - in: path
         name: id
         schema:
           type: string
           format: uuid
-        description: Um string UUID que identifica este store.
+        description: A UUID string identifying this store.
         required: true
       - in: path
         name: org_id

@@ -123,18 +123,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * @description Activates the tenant context for `org_id` inside the request transaction.
-         *
-         *     Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
-         */
+        /** @description List, create, retrieve and update the stores of an organization. */
         get: operations["orgs_stores_list"];
         put?: never;
-        /**
-         * @description Activates the tenant context for `org_id` inside the request transaction.
-         *
-         *     Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
-         */
+        /** @description List, create, retrieve and update the stores of an organization. */
         post: operations["orgs_stores_create"];
         delete?: never;
         options?: never;
@@ -149,22 +141,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * @description Activates the tenant context for `org_id` inside the request transaction.
-         *
-         *     Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
-         */
+        /** @description List, create, retrieve and update the stores of an organization. */
         get: operations["orgs_stores_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /**
-         * @description Activates the tenant context for `org_id` inside the request transaction.
-         *
-         *     Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
-         */
+        /** @description List, create, retrieve and update the stores of an organization. */
         patch: operations["orgs_stores_partial_update"];
         trace?: never;
     };
@@ -471,7 +455,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Um string UUID que identifica este store. */
+                /** @description A UUID string identifying this store. */
                 id: string;
                 org_id: string;
             };
@@ -494,7 +478,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Um string UUID que identifica este store. */
+                /** @description A UUID string identifying this store. */
                 id: string;
                 org_id: string;
             };

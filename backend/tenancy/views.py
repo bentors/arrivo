@@ -4,17 +4,14 @@ from uuid import UUID
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.request import Request
-from rest_framework.response import Response
 
 from accounts.models import Membership, User
 from tenancy.context import activate, deactivate
 
 
 class OrgScopedMixin:
-    """Activates the tenant context for `org_id` inside the request transaction.
-
-    Put before the DRF view class. Non-members get 404 (never 403) so ids cannot be probed.
-    """
+    # Activates the tenant context for `org_id` inside the request transaction.
+    # Non-members get 404 (never 403) so ids cannot be probed.
 
     write_roles: ClassVar[set[str]] = {"owner", "member"}
 
@@ -35,8 +32,9 @@ class OrgScopedMixin:
         request.membership = membership  # type: ignore[attr-defined]
         activate(self.org_id)
 
-    def finalize_response(
-        self, request: Request, response: Response, *args: Any, **kwargs: Any
-    ) -> Response:
-        deactivate()
-        return super().finalize_response(request, response, *args, **kwargs)  # type: ignore[misc,no-any-return]
+    def dispatch(self, request: Any, *args: Any, **kwargs: Any) -> Any:
+        # finalize_response sits outside DRF's try block, so only dispatch sees every exit.
+        try:
+            return super().dispatch(request, *args, **kwargs)  # type: ignore[misc]
+        finally:
+            deactivate()

@@ -5,7 +5,9 @@ from django.db import connection
 from rest_framework.test import APIClient
 
 from accounts.models import Membership, Role, User
-from tenancy.context import current_org_id
+from stores.models import Store
+from stores.views import StoreViewSet
+from tenancy.context import current_org_id, tenant_context
 from tests.factories import make_org, make_store, make_user
 
 pytestmark = pytest.mark.django_db
@@ -103,3 +105,39 @@ def test_context_cleared_after_request(world):
     with connection.cursor() as cur:
         cur.execute("select count(*) from stores_store")
         assert cur.fetchone()[0] == 0
+
+
+def test_context_cleared_after_404(world):
+    client_for(world["owner_b"]).get(f"/api/orgs/{world['org_a'].id}/stores/")
+    assert current_org_id() is None
+
+
+def test_context_cleared_after_handler_exception(world, monkeypatch):
+    def boom(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(StoreViewSet, "list", boom)
+    c = client_for(world["owner_a"])
+    with pytest.raises(RuntimeError):
+        c.get(f"/api/orgs/{world['org_a'].id}/stores/")
+    assert current_org_id() is None
+
+
+def test_client_cannot_set_organization(world):
+    r = client_for(world["owner_a"]).post(
+        f"/api/orgs/{world['org_a'].id}/stores/",
+        {"name": "X", "organization": str(world["org_b"].id)},
+        format="json",
+    )
+    assert r.status_code == 201
+    with tenant_context(world["org_a"].id):
+        assert Store.objects.filter(name="X").count() == 1
+    with tenant_context(world["org_b"].id):
+        assert Store.objects.filter(name="X").count() == 0
+
+
+def test_non_member_write_gets_404(world):
+    r = client_for(world["owner_b"]).post(
+        f"/api/orgs/{world['org_a'].id}/stores/", {"name": "X"}, format="json"
+    )
+    assert r.status_code == 404

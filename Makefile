@@ -19,7 +19,7 @@ shell:
 	$(BACKEND) python manage.py shell
 
 schema:
-	$(BACKEND) python manage.py spectacular --file openapi.yaml --validate --fail-on-warn
+	$(BACKEND) python manage.py spectacular --file openapi.yaml --lang en --validate --fail-on-warn
 	$(FRONTEND) npm run gen:api
 
 check-schema:
