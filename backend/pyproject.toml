@@ -8,6 +8,7 @@ dependencies = [
     "drf-spectacular",
     "psycopg[binary]>=3.2",
     "celery[redis]>=5.5",
+    "cryptography>=50.0.2",
 ]
 
 [dependency-groups]

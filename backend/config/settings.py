@@ -13,6 +13,12 @@ if not SECRET_KEY:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY is required when DJANGO_DEBUG is not 1")
     SECRET_KEY = "dev-only-insecure-key"  # noqa: S105
 
+FERNET_KEY = os.environ.get("ARRIVO_FERNET_KEY", "")
+if not FERNET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("ARRIVO_FERNET_KEY is required when DJANGO_DEBUG is not 1")
+    FERNET_KEY = "xlp9jASZVgkBFTivBXMS9jXX3rmu3mEWnDZlmK8PUao="  # noqa: S105
+
 ALLOWED_HOSTS = [
     h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if h.strip()
 ]
