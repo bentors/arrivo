@@ -29,3 +29,14 @@ it("omits it on GET", async () => {
   await api.GET("/api/auth/csrf/");
   expect(sent(spy).headers.has("X-CSRFToken")).toBe(false);
 });
+
+it("fetches the CSRF cookie first when it is missing", async () => {
+  document.cookie = "csrftoken=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+  const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    if ((input as Request).method === "GET") document.cookie = "csrftoken=fresh";
+    return new Response(null, { status: 204 });
+  });
+  await api.POST("/api/auth/logout/");
+  expect(spy).toHaveBeenCalledTimes(2);
+  expect((spy.mock.calls[1][0] as Request).headers.get("X-CSRFToken")).toBe("fresh");
+});

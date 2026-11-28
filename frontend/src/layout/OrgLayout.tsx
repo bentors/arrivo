@@ -1,7 +1,7 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link,NavLink, Outlet, useMatch, useNavigate, useParams } from "react-router";
 import { api } from "../api/client";
+import { useLogout } from "../auth/useLogout";
 import { useMe } from "../auth/useMe";
 import { roleLabels, selectClass } from "./ui";
 
@@ -12,9 +12,8 @@ export function OrgLayout() {
   const { orgId = "" } = useParams();
   const storeMatch = useMatch("/o/:orgId/stores/:storeId/api-keys");
   const { data: me } = useMe();
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [logoutError, setLogoutError] = useState(false);
+  const { logout, failed: logoutError } = useLogout();
   const membership = me?.memberships.find((m) => m.organization.id === orgId);
   const stores = useQuery({
     queryKey: ["stores", orgId],
@@ -27,18 +26,6 @@ export function OrgLayout() {
       return data;
     },
   });
-
-  async function logout() {
-    const res = await api.POST("/api/auth/logout/").catch(() => undefined);
-    if (!res?.response.ok) {
-      setLogoutError(true);
-      return;
-    }
-    setLogoutError(false);
-    queryClient.setQueryData(["me"], null);
-    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
-    navigate("/login");
-  }
 
   if (!me || !membership) {
     return (

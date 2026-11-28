@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { useMe } from "../auth/useMe";
@@ -8,6 +8,8 @@ import { roleLabels } from "../layout/ui";
 import { AuthCard, buttonClass, inputClass } from "./AuthCard";
 
 const EXPIRED = "Este convite expirou ou já foi usado.";
+const EMAIL_TAKEN = "Email already registered. Log in first.";
+const EXISTING_ACCOUNT = "Este e-mail já tem conta. Entre primeiro e abra o convite de novo.";
 const NOT_FOUND = "Convite não encontrado.";
 
 type Lookup = { invite: components["schemas"]["InviteLookupResponse"] } | { error: string };
@@ -21,6 +23,8 @@ export function AcceptInvitePage() {
   const [busy, setBusy] = useState(false);
   const lookup = useQuery({
     queryKey: ["invite", token],
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
     queryFn: async (): Promise<Lookup> => {
       const { data, response } = await api.POST("/api/invites/lookup/", { body: { token } });
       if (data) return { invite: data };
@@ -63,7 +67,7 @@ export function AcceptInvitePage() {
     setBusy(true);
     setError(null);
     try {
-      const { data, response } = await api.POST("/api/invites/accept/", { body });
+      const { data, error: errBody, response } = await api.POST("/api/invites/accept/", { body });
       if (data) {
         // The new session may belong to another user: drop per-user caches.
         queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
@@ -74,9 +78,13 @@ export function AcceptInvitePage() {
       } else if (response.status === 404) {
         setError(NOT_FOUND);
       } else if (response.status === 409) {
-        setError("Este e-mail já tem conta. Entre e abra o convite novamente.");
+        setError("Você já participa desta organização.");
       } else if (response.status === 400) {
-        setError("Dados inválidos. Confira os campos e a força da senha.");
+        setError(
+          (errBody as { detail?: unknown } | undefined)?.detail === EMAIL_TAKEN
+            ? EXISTING_ACCOUNT
+            : "Dados inválidos. Confira os campos e a força da senha.",
+        );
       } else {
         setError("Não foi possível aceitar o convite. Tente novamente.");
       }
@@ -122,6 +130,14 @@ export function AcceptInvitePage() {
         {error && (
           <p role="alert" className="text-sm text-red-600">
             {error}
+            {error === EXISTING_ACCOUNT && (
+              <>
+                {" "}
+                <Link to="/login" className="underline">
+                  Entrar
+                </Link>
+              </>
+            )}
           </p>
         )}
         <button type="submit" disabled={busy} className={buttonClass}>

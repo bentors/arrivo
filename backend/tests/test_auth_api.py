@@ -106,6 +106,26 @@ def test_logout_ends_session():
     assert client.get("/api/auth/me/").status_code == 403
 
 
+def test_logout_with_expired_session_returns_204():
+    client = APIClient(enforce_csrf_checks=True)
+    token = client.get("/api/auth/csrf/").cookies["csrftoken"].value
+    assert client.post("/api/auth/logout/", HTTP_X_CSRFTOKEN=token).status_code == 204
+
+
+def test_password_reset_enqueue_failure_does_not_fail_response(
+    django_capture_on_commit_callbacks, monkeypatch
+):
+    make_user(password=PW)
+
+    def boom(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("broker down")
+
+    monkeypatch.setattr("accounts.views.send_password_reset_email.delay", boom)
+    with django_capture_on_commit_callbacks(execute=True):
+        r = APIClient().post("/api/auth/password-reset/", {"email": "u@x.com"}, format="json")
+    assert r.status_code == 204
+
+
 def test_password_reset_unknown_email_returns_204_and_sends_nothing(
     django_capture_on_commit_callbacks,
 ):

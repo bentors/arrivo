@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router";
+import { Navigate, Route, Routes } from "react-router";
 import { OrgLayout } from "./layout/OrgLayout";
 import { RequireAuth } from "./auth/RequireAuth";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
@@ -20,11 +20,13 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route path="/" element={<HomeRedirect />} />
         <Route path="/o/:orgId" element={<OrgLayout />}>
+          <Route index element={<Navigate to="stores" replace />} />
           <Route path="stores" element={<StoresPage />} />
           <Route path="stores/:storeId/api-keys" element={<ApiKeysPage />} />
           <Route path="invites" element={<InvitesPage />} />
         </Route>
       </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

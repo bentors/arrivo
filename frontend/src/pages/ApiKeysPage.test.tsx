@@ -96,3 +96,15 @@ it("clears the secret when switching stores", async () => {
   await screen.findByRole("button", { name: "Criar chave" });
   expect(screen.queryByText("s3cr3t-value")).not.toBeInTheDocument();
 });
+
+it("shows the error when revoke fails with two active keys", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  stubFetch({
+    "GET /api/auth/me/": me("member"),
+    [KEYS]: () => Response.json([key("k1"), key("k2")]),
+    "POST /api/orgs/o1/stores/s1/api-keys/k1/revoke/": () => new Response(null, { status: 500 }),
+  });
+  renderPage();
+  await userEvent.click(await screen.findByRole("button", { name: "Revogar label-k1" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível revogar a chave.");
+});

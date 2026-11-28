@@ -6,7 +6,7 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound, ParseError
+from rest_framework.exceptions import APIException, NotFound
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
@@ -20,6 +20,10 @@ from stores.serializers import (
     StoreSerializer,
 )
 from tenancy.views import OrgScopedMixin
+
+
+class KeyLimitReached(APIException):
+    status_code = 409
 
 
 class StoreViewSet(
@@ -71,7 +75,7 @@ class ApiKeyViewSet(OrgScopedMixin, viewsets.GenericViewSet[ApiKey]):
         store = self._store(lock=True)  # serializes concurrent creates for this store
         active = ApiKey.objects.filter(store=store, revoked_at__isnull=True).count()
         if active >= ApiKey.MAX_ACTIVE:
-            raise ParseError(f"A store can have at most {ApiKey.MAX_ACTIVE} active API keys.")
+            raise KeyLimitReached(f"A store can have at most {ApiKey.MAX_ACTIVE} active API keys.")
         secret = "sk_" + secrets.token_urlsafe(32)
         key = ApiKey.objects.create(
             organization_id=self.org_id,

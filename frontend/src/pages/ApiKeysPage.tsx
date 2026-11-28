@@ -48,7 +48,7 @@ function StoreApiKeys() {
       if (data) {
         form.reset();
         setSecret(data.secret);
-      } else if (response.status === 400) {
+      } else if (response.status === 409) {
         setError(LIMIT_HINT);
       } else {
         setError("Não foi possível criar a chave. Tente novamente.");
@@ -125,7 +125,7 @@ function StoreApiKeys() {
         <form onSubmit={onCreate} className="flex flex-wrap items-end gap-3">
           <label className="text-sm font-medium text-neutral-700">
             Rótulo
-            <input name="label" className={inputClass} />
+            <input name="label" maxLength={80} className={inputClass} />
           </label>
           <button type="submit" disabled={full} className={smallButtonClass}>
             Criar chave
@@ -133,7 +133,7 @@ function StoreApiKeys() {
           {full && <p className="w-full text-sm text-neutral-600">{LIMIT_HINT}</p>}
         </form>
       )}
-      {error && !full && (
+      {error && !(error === LIMIT_HINT && full) && (
         <p role="alert" className="text-sm text-red-600">
           {error}
         </p>

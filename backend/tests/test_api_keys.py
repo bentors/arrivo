@@ -67,7 +67,7 @@ def test_third_active_key_rejected(world):
     c = client_for(world["owner"])
     ids = [c.post(url(world), {}, format="json").json()["id"] for _ in range(2)]
     r = c.post(url(world), {}, format="json")
-    assert r.status_code == 400
+    assert r.status_code == 409
     assert r.json() == {"detail": "A store can have at most 2 active API keys."}
     assert c.post(f"{url(world)}{ids[0]}/revoke/").status_code == 200
     assert c.post(url(world), {}, format="json").status_code == 201

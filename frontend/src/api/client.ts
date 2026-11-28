@@ -16,9 +16,11 @@ const csrfToken = () =>
     ?.slice("csrftoken=".length);
 
 api.use({
-  onRequest({ request }) {
+  async onRequest({ request }) {
+    const mutating = request.method !== "GET" && request.method !== "HEAD";
+    if (mutating && !csrfToken()) await ensureCsrf().catch(() => undefined);
     const token = csrfToken();
-    if (token && request.method !== "GET" && request.method !== "HEAD") {
+    if (token && mutating) {
       request.headers.set("X-CSRFToken", token);
     }
     return request;

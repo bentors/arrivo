@@ -72,7 +72,10 @@ class LoginView(APIView):
         return Response(MeSerializer(user).data)
 
 
+@method_decorator(csrf_protect, name="dispatch")
 class LogoutView(APIView):
+    permission_classes = [AllowAny]
+
     @extend_schema(request=None, responses={204: NO_CONTENT})
     def post(self, request: Request) -> Response:
         logout(request._request)
@@ -98,7 +101,9 @@ class PasswordResetView(APIView):
         email = data.validated_data["email"].lower()
         user = User.objects.filter(email=email, is_active=True).first()
         if user is not None:
-            transaction.on_commit(lambda: send_password_reset_email.delay(str(user.pk)))
+            transaction.on_commit(
+                lambda: send_password_reset_email.delay(str(user.pk)), robust=True
+            )
         return Response(status=204)
 
 
