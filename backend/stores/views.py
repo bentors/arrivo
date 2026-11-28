@@ -80,7 +80,11 @@ class ApiKeyViewSet(OrgScopedMixin, viewsets.GenericViewSet[ApiKey]):
             **data.validated_data,
         )
         key.secret = secret
-        return Response(ApiKeyCreatedSerializer(key).data, status=status.HTTP_201_CREATED)
+        return Response(
+            ApiKeyCreatedSerializer(key).data,
+            status=status.HTTP_201_CREATED,
+            headers={"Cache-Control": "no-store"},
+        )
 
     @extend_schema(request=None, responses=ApiKeySerializer)
     @action(detail=True, methods=["post"])

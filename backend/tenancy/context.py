@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from uuid import UUID
 
-from django.db import DatabaseError, connection, transaction
+from django.db import Error, connection, transaction
 
 _org_id: ContextVar[UUID | None] = ContextVar("org_id", default=None)
 
@@ -30,7 +30,7 @@ def _restore(org_id: UUID | None) -> None:
     _org_id.set(org_id)
     try:
         _set_config("" if org_id is None else str(org_id))
-    except DatabaseError:
+    except Error:
         pass  # the transaction rollback reverts SET LOCAL anyway
 
 

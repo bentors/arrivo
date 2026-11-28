@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, NavLink, Outlet, useMatch, useNavigate, useParams } from "react-router";
+import { useState } from "react";
+import { Link,NavLink, Outlet, useMatch, useNavigate, useParams } from "react-router";
 import { api } from "../api/client";
 import { useMe } from "../auth/useMe";
 import { roleLabels, selectClass } from "./ui";
@@ -13,6 +14,7 @@ export function OrgLayout() {
   const { data: me } = useMe();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const [logoutError, setLogoutError] = useState(false);
   const membership = me?.memberships.find((m) => m.organization.id === orgId);
   const stores = useQuery({
     queryKey: ["stores", orgId],
@@ -27,7 +29,12 @@ export function OrgLayout() {
   });
 
   async function logout() {
-    await api.POST("/api/auth/logout/").catch(() => undefined);
+    const res = await api.POST("/api/auth/logout/").catch(() => undefined);
+    if (!res?.response.ok) {
+      setLogoutError(true);
+      return;
+    }
+    setLogoutError(false);
     queryClient.setQueryData(["me"], null);
     queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
     navigate("/login");
@@ -93,6 +100,11 @@ export function OrgLayout() {
           </button>
         </div>
       </header>
+      {logoutError && (
+        <p role="alert" className="px-6 pt-3 text-sm text-red-600">
+          Não foi possível sair. Tente novamente.
+        </p>
+      )}
       <main className="mx-auto max-w-3xl p-6">
         <Outlet />
       </main>

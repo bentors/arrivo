@@ -45,6 +45,7 @@ def test_create_returns_secret_once(world):
     c = client_for(world["owner"])
     r = c.post(url(world), {"label": "pdv"}, format="json")
     assert r.status_code == 201
+    assert r["Cache-Control"] == "no-store"
     assert r.json()["secret"].startswith("sk_")
     assert r.json()["key_id"].startswith("ak_")
     r = c.get(url(world))
