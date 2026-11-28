@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { stubFetch } from "../test/stubFetch";
 import { ApiKeysPage } from "./ApiKeysPage";
@@ -27,7 +27,15 @@ const renderPage = () =>
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={["/o/o1/stores/s1/api-keys"]}>
         <Routes>
-          <Route path="/o/:orgId/stores/:storeId/api-keys" element={<ApiKeysPage />} />
+          <Route
+            path="/o/:orgId/stores/:storeId/api-keys"
+            element={
+              <>
+                <Link to="/o/o1/stores/s2/api-keys">other store</Link>
+                <ApiKeysPage />
+              </>
+            }
+          />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -70,5 +78,21 @@ it("hides write buttons for viewers", async () => {
   renderPage();
   expect(await screen.findByText("label-k1")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Criar chave" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Revogar" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Revogar/ })).not.toBeInTheDocument();
+});
+
+it("clears the secret when switching stores", async () => {
+  stubFetch({
+    "GET /api/auth/me/": me("member"),
+    [KEYS]: () => Response.json([]),
+    "GET /api/orgs/o1/stores/s2/api-keys/": () => Response.json([]),
+    "POST /api/orgs/o1/stores/s1/api-keys/": () =>
+      Response.json({ ...key("k1"), secret: "s3cr3t-value" }, { status: 201 }),
+  });
+  renderPage();
+  await userEvent.click(await screen.findByRole("button", { name: "Criar chave" }));
+  expect(await screen.findByText("s3cr3t-value")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("link", { name: "other store" }));
+  await screen.findByRole("button", { name: "Criar chave" });
+  expect(screen.queryByText("s3cr3t-value")).not.toBeInTheDocument();
 });

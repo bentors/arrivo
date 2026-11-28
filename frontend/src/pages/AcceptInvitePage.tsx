@@ -65,6 +65,8 @@ export function AcceptInvitePage() {
     try {
       const { data, response } = await api.POST("/api/invites/accept/", { body });
       if (data) {
+        // The new session may belong to another user: drop per-user caches.
+        queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
         queryClient.setQueryData(["me"], data);
         navigate("/");
       } else if (response.status === 410) {

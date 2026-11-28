@@ -1,15 +1,18 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useParams } from "react-router";
 import { api } from "../api/client";
+import { useMe } from "../auth/useMe";
 import { useRole } from "../auth/useRole";
 import { roleLabels, selectClass, smallButtonClass } from "../layout/ui";
 
 export function InvitesPage() {
   const { orgId = "" } = useParams();
   const role = useRole(orgId);
+  const { isPending } = useMe();
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  if (isPending) return null;
   if (role !== "owner") return <Navigate to={`/o/${orgId}/stores`} replace />;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {

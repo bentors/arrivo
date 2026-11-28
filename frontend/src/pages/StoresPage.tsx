@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
-import { useRole } from "../auth/useRole";
+import { canWrite as roleCanWrite, useRole } from "../auth/useRole";
 import { smallButtonClass } from "../layout/ui";
 import { inputClass, linkClass } from "./AuthCard";
 
@@ -11,7 +11,7 @@ type Store = components["schemas"]["Store"];
 
 export function StoresPage() {
   const { orgId = "" } = useParams();
-  const canWrite = useRole(orgId) !== "viewer";
+  const canWrite = roleCanWrite(useRole(orgId));
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const stores = useQuery({
