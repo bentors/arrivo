@@ -91,7 +91,8 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 # ponytail: per-process throttle counters; move CACHES to Redis when gunicorn runs
-# several workers (phase 5)
+# several workers (phase 5). Behind the phase 5 proxy also set DRF NUM_PROXIES, otherwise
+# every client shares one throttle counter.
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],

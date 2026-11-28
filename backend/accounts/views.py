@@ -1,14 +1,13 @@
 from typing import cast
 
-from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.mail import send_mail
+from django.db import transaction
 from django.utils.decorators import method_decorator
-from django.utils.encoding import force_bytes, force_str
-from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers
@@ -25,6 +24,7 @@ from accounts.serializers import (
     PasswordResetConfirmSerializer,
     PasswordResetSerializer,
 )
+from accounts.tasks import send_password_reset_email
 
 Detail = inline_serializer("Detail", {"detail": serializers.CharField()})
 NO_CONTENT = OpenApiResponse(description="No content")
@@ -86,16 +86,7 @@ class PasswordResetView(APIView):
         email = data.validated_data["email"].lower()
         user = User.objects.filter(email=email, is_active=True).first()
         if user is not None:
-            uid = urlsafe_base64_encode(force_bytes(user.pk))
-            token = default_token_generator.make_token(user)
-            link = f"{settings.FRONTEND_URL}/reset-password/{uid}/{token}"
-            send_mail(
-                "Redefinição de senha do Arrivo",
-                f"Para redefinir sua senha, acesse o link abaixo:\n\n{link}\n\n"
-                "Se você não pediu isso, ignore este e-mail.",
-                None,
-                [user.email],
-            )
+            transaction.on_commit(lambda: send_password_reset_email.delay(str(user.pk)))
         return Response(status=204)
 
 
@@ -110,7 +101,14 @@ class PasswordResetConfirmView(APIView):
         invalid = Response({"detail": "Invalid or expired reset link."}, status=400)
         try:
             user = User.objects.get(pk=force_str(urlsafe_base64_decode(data.validated_data["uid"])))
-        except (User.DoesNotExist, ValueError, TypeError, OverflowError, UnicodeDecodeError):
+        except (
+            User.DoesNotExist,
+            DjangoValidationError,
+            ValueError,
+            TypeError,
+            OverflowError,
+            UnicodeDecodeError,
+        ):
             return invalid
         if not user.is_active or not default_token_generator.check_token(
             user, data.validated_data["token"]

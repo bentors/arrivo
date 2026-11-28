@@ -143,9 +143,16 @@ export interface components {
             readonly id: string;
             /** Format: email */
             email: string;
-            readonly memberships: {
-                [key: string]: unknown;
-            }[];
+            readonly memberships: components["schemas"]["Membership"][];
+        };
+        Membership: {
+            organization: components["schemas"]["OrganizationRef"];
+            role: components["schemas"]["RoleEnum"];
+        };
+        OrganizationRef: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
         };
         PasswordReset: {
             /** Format: email */
@@ -156,6 +163,13 @@ export interface components {
             token: string;
             new_password: string;
         };
+        /**
+         * @description * `owner` - Owner
+         *     * `member` - Member
+         *     * `viewer` - Viewer
+         * @enum {string}
+         */
+        RoleEnum: "owner" | "member" | "viewer";
     };
     responses: never;
     parameters: never;

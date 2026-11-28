@@ -195,13 +195,35 @@ components:
         memberships:
           type: array
           items:
-            type: object
-            additionalProperties: {}
+            $ref: '#/components/schemas/Membership'
           readOnly: true
       required:
       - email
       - id
       - memberships
+    Membership:
+      type: object
+      properties:
+        organization:
+          $ref: '#/components/schemas/OrganizationRef'
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+      required:
+      - organization
+      - role
+    OrganizationRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+      required:
+      - id
+      - name
     PasswordReset:
       type: object
       properties:
@@ -223,6 +245,16 @@ components:
       - new_password
       - token
       - uid
+    RoleEnum:
+      enum:
+      - owner
+      - member
+      - viewer
+      type: string
+      description: |-
+        * `owner` - Owner
+        * `member` - Member
+        * `viewer` - Viewer
   securitySchemes:
     cookieAuth:
       type: apiKey

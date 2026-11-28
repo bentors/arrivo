@@ -3,11 +3,22 @@ from typing import Any
 
 import pytest
 from django.core import mail
+from django.utils.http import urlsafe_base64_encode
 from rest_framework.test import APIClient
 
 from tests.factories import make_org, make_user
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def _eager_celery():
+    from config import celery_app
+
+    celery_app.conf.task_always_eager = True
+    yield
+    celery_app.conf.task_always_eager = False
+
 
 PW = "Str0ng-pass-phrase!"
 
@@ -95,16 +106,20 @@ def test_logout_ends_session():
     assert client.get("/api/auth/me/").status_code == 403
 
 
-def test_password_reset_unknown_email_returns_204_and_sends_nothing():
-    r = APIClient().post("/api/auth/password-reset/", {"email": "no@x.com"}, format="json")
+def test_password_reset_unknown_email_returns_204_and_sends_nothing(
+    django_capture_on_commit_callbacks,
+):
+    with django_capture_on_commit_callbacks(execute=True):
+        r = APIClient().post("/api/auth/password-reset/", {"email": "no@x.com"}, format="json")
     assert r.status_code == 204
     assert len(mail.outbox) == 0
 
 
-def test_password_reset_full_flow():
+def test_password_reset_full_flow(django_capture_on_commit_callbacks):
     make_user(password=PW)
     client = APIClient()
-    r = client.post("/api/auth/password-reset/", {"email": "U@x.com"}, format="json")
+    with django_capture_on_commit_callbacks(execute=True):
+        r = client.post("/api/auth/password-reset/", {"email": "U@x.com"}, format="json")
     assert r.status_code == 204
     assert len(mail.outbox) == 1
     assert mail.outbox[0].subject == "Redefinição de senha do Arrivo"
@@ -115,10 +130,24 @@ def test_password_reset_full_flow():
     assert client.post("/api/auth/password-reset/confirm/", body, format="json").status_code == 400
 
 
-def test_password_reset_confirm_rejects_weak_password():
+def test_password_reset_confirm_rejects_weak_password(django_capture_on_commit_callbacks):
     make_user(password=PW)
     client = APIClient()
-    client.post("/api/auth/password-reset/", {"email": "u@x.com"}, format="json")
+    with django_capture_on_commit_callbacks(execute=True):
+        client.post("/api/auth/password-reset/", {"email": "u@x.com"}, format="json")
     uid, token = reset_uid_token()
     body = {"uid": uid, "token": token, "new_password": "123"}
     assert client.post("/api/auth/password-reset/confirm/", body, format="json").status_code == 400
+
+
+def test_password_reset_confirm_garbage_uid_returns_400():
+    body = {"uid": urlsafe_base64_encode(b"abc"), "token": "x", "new_password": PW}
+    r = APIClient().post("/api/auth/password-reset/confirm/", body, format="json")
+    assert r.status_code == 400
+
+
+def test_login_inactive_user_returns_400():
+    user = make_user(password=PW)
+    user.is_active = False
+    user.save()
+    assert login(APIClient()).status_code == 400
