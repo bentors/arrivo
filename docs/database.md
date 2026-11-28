@@ -46,7 +46,7 @@ erDiagram
 
     accounts_user {
         uuid id PK
-        citext email UK
+        text email UK "lowercased on save"
         text password
         bool is_active
         bool is_superuser

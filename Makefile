@@ -13,7 +13,7 @@ logs:
 	docker compose logs -f
 
 migrate:
-	$(BACKEND) python manage.py migrate
+	docker compose run --rm -e DB_ROLE=owner backend python manage.py migrate
 
 shell:
 	$(BACKEND) python manage.py shell

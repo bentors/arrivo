@@ -20,6 +20,9 @@ ALLOWED_HOSTS = [
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.auth",
+    "django.contrib.sessions",
+    "accounts",
+    "tenancy",
     "rest_framework",
     "drf_spectacular",
 ]
@@ -36,16 +39,29 @@ STATIC_URL = "static/"
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 
+DB_CREDENTIALS = {
+    "owner": {
+        "USER": os.environ.get("POSTGRES_OWNER_USER", "arrivo_owner"),
+        "PASSWORD": os.environ.get("POSTGRES_OWNER_PASSWORD", "arrivo_owner"),
+    },
+    "app": {
+        "USER": os.environ.get("POSTGRES_APP_USER", "arrivo_app"),
+        "PASSWORD": os.environ.get("POSTGRES_APP_PASSWORD", "arrivo_app"),
+    },
+}
+
+# The owner role migrates (make migrate sets DB_ROLE=owner); the app role serves requests.
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get("POSTGRES_DB", "arrivo"),
-        "USER": os.environ.get("POSTGRES_USER", "arrivo"),
-        "PASSWORD": os.environ.get("POSTGRES_PASSWORD", "arrivo"),
+        "NAME": os.environ.get("POSTGRES_APP_DB", "arrivo"),
+        **DB_CREDENTIALS[os.environ.get("DB_ROLE", "app")],
         "HOST": os.environ.get("POSTGRES_HOST", "db"),
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
     }
 }
+
+AUTH_USER_MODEL = "accounts.User"
 
 REDIS_URL = os.environ.get("REDIS_URL", "redis://redis:6379/0")
 

@@ -36,7 +36,11 @@ either: Compose has working defaults.
 
 ```bash
 make up        # start db, redis, backend, worker, beat and frontend
+make migrate   # apply migrations (runs as the database owner role)
 ```
+
+After pulling phase 1, run `docker compose down -v` once: the database now
+has separate owner and app roles, created only on an empty volume.
 
 - App: <http://localhost:5173>
 - API docs: <http://localhost:8000/api/docs/>
