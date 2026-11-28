@@ -23,6 +23,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "accounts",
     "tenancy",
+    "stores",
     "rest_framework",
     "drf_spectacular",
 ]
@@ -58,6 +59,7 @@ DATABASES = {
         **DB_CREDENTIALS[os.environ.get("DB_ROLE", "app")],
         "HOST": os.environ.get("POSTGRES_HOST", "db"),
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+        "ATOMIC_REQUESTS": True,
     }
 }
 

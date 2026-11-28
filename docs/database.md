@@ -219,12 +219,14 @@ Each of them gets the same policy, for all commands:
 alter table orders_order enable row level security;
 alter table orders_order force row level security;
 create policy tenant_isolation on orders_order
-  using (organization_id = current_setting('app.current_org', true)::uuid)
-  with check (organization_id = current_setting('app.current_org', true)::uuid);
+  using (organization_id = nullif(current_setting('app.current_org', true), '')::uuid)
+  with check (organization_id = nullif(current_setting('app.current_org', true), '')::uuid);
 ```
 
-`current_setting(..., true)` returns null when the setting is missing, so a
-query without a tenant context matches no rows instead of failing open.
+`current_setting(..., true)` returns null when the setting is missing, and `''`
+once a `SET LOCAL` has expired on a pooled connection. `nullif(..., '')` turns
+both into null, so a query without a tenant context matches no rows instead of
+failing open or raising on `''::uuid`.
 
 **Not under RLS (tenant directory, no business data):** `accounts_user`,
 `accounts_organization`, `accounts_membership`, `accounts_invite`,

@@ -1,11 +1,13 @@
 from pathlib import Path
 
+import pytest
 import yaml
 from django.core.management import call_command
 from django.test import RequestFactory
 from drf_spectacular.views import SpectacularSwaggerView
 
 
+@pytest.mark.django_db  # ATOMIC_REQUESTS opens a transaction for every view
 def test_schema_documents_health(client):
     r = client.get("/api/schema/?format=json")
     assert r.status_code == 200
