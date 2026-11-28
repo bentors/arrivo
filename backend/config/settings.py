@@ -63,6 +63,8 @@ DATABASES = {
 
 AUTH_USER_MODEL = "accounts.User"
 
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+
 REDIS_URL = os.environ.get("REDIS_URL", "redis://redis:6379/0")
 
 CELERY_BROKER_URL = REDIS_URL
