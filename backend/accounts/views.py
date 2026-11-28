@@ -5,12 +5,13 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import APIException, NotFound, ValidationError
@@ -49,12 +50,14 @@ class CsrfView(APIView):
 
 
 @method_decorator(csrf_protect, name="dispatch")
+@method_decorator(sensitive_post_parameters("password"), name="dispatch")
 class LoginView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "login"
 
     @extend_schema(request=LoginSerializer, responses={200: MeSerializer, 400: Detail})
+    @sensitive_variables()
     def post(self, request: Request) -> Response:
         data = LoginSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -100,10 +103,12 @@ class PasswordResetView(APIView):
 
 
 @method_decorator(csrf_protect, name="dispatch")
+@method_decorator(sensitive_post_parameters("new_password", "token"), name="dispatch")
 class PasswordResetConfirmView(APIView):
     permission_classes = [AllowAny]
 
     @extend_schema(request=PasswordResetConfirmSerializer, responses={204: NO_CONTENT, 400: Detail})
+    @sensitive_variables()
     def post(self, request: Request) -> Response:
         data = PasswordResetConfirmSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -140,9 +145,10 @@ class Conflict(APIException):
     status_code = 409
 
 
-def _usable_invite(token: str) -> Invite:
+def _usable_invite(token: str, *, lock: bool) -> Invite:
     # Caller runs inside ATOMIC_REQUESTS; the row lock serializes concurrent accepts.
-    invite = Invite.objects.select_for_update().filter(token_hash=Invite.hash_token(token)).first()
+    qs = Invite.objects.select_for_update() if lock else Invite.objects.all()
+    invite = qs.filter(token_hash=Invite.hash_token(token)).first()
     if invite is None:
         raise NotFound
     if invite.is_used:
@@ -153,34 +159,42 @@ def _usable_invite(token: str) -> Invite:
 
 
 @method_decorator(csrf_protect, name="dispatch")
+@method_decorator(sensitive_post_parameters("token"), name="dispatch")
 class InviteLookupView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "invite"
 
     @extend_schema(
         request=InviteTokenSerializer,
         responses={200: InviteLookupResponseSerializer, 404: Detail, 410: Detail},
     )
+    @sensitive_variables()
     def post(self, request: Request) -> Response:
         data = InviteTokenSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        invite = _usable_invite(data.validated_data["token"])
+        invite = _usable_invite(data.validated_data["token"], lock=False)
         org = invite.organization
         return Response({"organization_name": org.name if org else None, "role": invite.role})
 
 
 @method_decorator(csrf_protect, name="dispatch")
+@method_decorator(sensitive_post_parameters("password", "token"), name="dispatch")
 class InviteAcceptView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "invite"
 
     @extend_schema(
         request=InviteAcceptSerializer,
         responses={200: MeSerializer, 400: Detail, 404: Detail, 409: Detail, 410: Detail},
     )
+    @sensitive_variables()
     def post(self, request: Request) -> Response:
         data = InviteAcceptSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         v = data.validated_data
-        invite = _usable_invite(v["token"])
+        invite = _usable_invite(v["token"], lock=True)
         org = invite.organization
         if org is None and not v.get("organization_name"):
             raise ValidationError({"detail": "organization_name is required."})
@@ -197,7 +211,11 @@ class InviteAcceptView(APIView):
                 validate_password(v["password"], user=User(email=email))
             except DjangoValidationError as e:
                 raise ValidationError({"detail": " ".join(e.messages)}) from e
-            user = User.objects.create_user(email=email, password=v["password"])
+            try:
+                with transaction.atomic():
+                    user = User.objects.create_user(email=email, password=v["password"])
+            except IntegrityError as e:
+                raise ValidationError({"detail": "Email already registered. Log in first."}) from e
 
         if org is None:
             org = Organization.objects.create(name=v["organization_name"])

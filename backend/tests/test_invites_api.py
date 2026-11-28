@@ -166,3 +166,49 @@ def test_accept_requires_csrf():
     c = APIClient(enforce_csrf_checks=True)
     r = accept(c, token, email="n@x.com", password=PW, organization_name="A")
     assert r.status_code == 403
+
+
+def test_lookup_requires_csrf() -> None:
+    _, token = Invite.issue(organization=None, role=Role.OWNER, created_by=None)
+    c = APIClient(enforce_csrf_checks=True)
+    assert c.post("/api/invites/lookup/", {"token": token}, format="json").status_code == 403
+
+
+def test_owner_of_other_org_cannot_create_invite() -> None:
+    owner_a = make_user("a@x.com")
+    make_org("A", owner_a)
+    org_b = make_org("B", make_user("b@x.com"))
+    r = client_for(owner_a).post(
+        f"/api/orgs/{org_b.id}/invites/", {"role": "member"}, format="json"
+    )
+    assert r.status_code == 404
+
+
+def test_logged_in_accept_ignores_body_credentials() -> None:
+    org = make_org("A", make_user("o@x.com"))
+    make_user("other@x.com")
+    me = make_user("me@x.com")
+    _, token = Invite.issue(organization=org, role=Role.MEMBER, created_by=None)
+    before = User.objects.count()
+    r = accept(client_for(me), token, email="other@x.com", password=PW)
+    assert r.status_code == 200
+    assert Membership.objects.get(organization=org, role="member").user_id == me.id
+    assert User.objects.count() == before
+
+
+@pytest.mark.parametrize(
+    ("path", "params"),
+    [
+        ("/api/auth/login/", {"password"}),
+        ("/api/auth/password-reset/confirm/", {"new_password", "token"}),
+        ("/api/invites/lookup/", {"token"}),
+        ("/api/invites/accept/", {"password", "token"}),
+    ],
+)
+def test_sensitive_post_parameters_on_auth_views(path: str, params: set[str]) -> None:
+    from django.urls import resolve
+    from rest_framework.test import APIRequestFactory
+
+    request = APIRequestFactory().post(path, {}, format="json")
+    resolve(path).func(request)
+    assert set(request.sensitive_post_parameters) == params  # type: ignore[attr-defined]
