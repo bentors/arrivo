@@ -5,10 +5,13 @@ x-backend: &backend
   environment:
     DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
+    ARRIVO_FERNET_KEY: ${ARRIVO_FERNET_KEY:-}
     DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
-    POSTGRES_DB: ${POSTGRES_DB:-arrivo}
-    POSTGRES_USER: ${POSTGRES_USER:-arrivo}
-    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-arrivo}
+    POSTGRES_APP_DB: ${POSTGRES_APP_DB:-arrivo}
+    POSTGRES_OWNER_USER: ${POSTGRES_OWNER_USER:-arrivo_owner}
+    POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD:-arrivo_owner}
+    POSTGRES_APP_USER: ${POSTGRES_APP_USER:-arrivo_app}
+    POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-arrivo_app}
     POSTGRES_HOST: ${POSTGRES_HOST:-db}
     POSTGRES_PORT: ${POSTGRES_PORT:-5432}
     REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
@@ -22,13 +25,18 @@ services:
   db:
     image: postgres:17
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-arrivo}
-      POSTGRES_USER: ${POSTGRES_USER:-arrivo}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-arrivo}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_APP_DB: ${POSTGRES_APP_DB:-arrivo}
+      POSTGRES_OWNER_USER: ${POSTGRES_OWNER_USER:-arrivo_owner}
+      POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD:-arrivo_owner}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-arrivo_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-arrivo_app}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U arrivo -d arrivo"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
       interval: 5s
       timeout: 5s
       retries: 10

@@ -1,10 +1,32 @@
-import { HealthStatus } from "./components/HealthStatus";
+import { Navigate, Route, Routes } from "react-router";
+import { OrgLayout } from "./layout/OrgLayout";
+import { RequireAuth } from "./auth/RequireAuth";
+import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
+import { HomeRedirect } from "./pages/HomeRedirect";
+import { AcceptInvitePage } from "./pages/AcceptInvitePage";
+import { ApiKeysPage } from "./pages/ApiKeysPage";
+import { InvitesPage } from "./pages/InvitesPage";
+import { StoresPage } from "./pages/StoresPage";
+import { LoginPage } from "./pages/LoginPage";
+import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 
 export default function App() {
   return (
-    <main>
-      <h1>Arrivo</h1>
-      <HealthStatus />
-    </main>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password/:uid/:token" element={<ResetPasswordPage />} />
+      <Route path="/invite/:token" element={<AcceptInvitePage />} />
+      <Route element={<RequireAuth />}>
+        <Route path="/" element={<HomeRedirect />} />
+        <Route path="/o/:orgId" element={<OrgLayout />}>
+          <Route index element={<Navigate to="stores" replace />} />
+          <Route path="stores" element={<StoresPage />} />
+          <Route path="stores/:storeId/api-keys" element={<ApiKeysPage />} />
+          <Route path="invites" element={<InvitesPage />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }

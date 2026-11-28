@@ -1,4 +1,5 @@
-from django.db import DatabaseError, connection
+from django.db import DatabaseError, connection, transaction
+from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny
@@ -14,6 +15,8 @@ class HealthSerializer(serializers.Serializer[dict[str, str]]):
     database = serializers.ChoiceField(STATES)
 
 
+# A health probe must not open a transaction (ATOMIC_REQUESTS) on a database that may be down.
+@method_decorator(transaction.non_atomic_requests, name="dispatch")
 class HealthView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []

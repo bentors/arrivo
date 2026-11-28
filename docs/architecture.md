@@ -197,11 +197,12 @@ required.
    tenant model without a context raises an error instead of returning
    everything.
 2. **Database layer (RLS).** Every tenant table has a policy
-   `organization_id = current_setting('app.current_org')::uuid`. Middleware
-   runs `SET LOCAL app.current_org = '<id>'` inside the request transaction
-   (`ATOMIC_REQUESTS = True`). Celery tasks do the same per task, per
-   organization. The application connects as a role that does not own the
-   tables and lacks `BYPASSRLS`; migrations run as a separate owner role.
+   `organization_id = nullif(current_setting('app.current_org', true), '')::uuid`.
+   The org-scoped base view runs `SET LOCAL app.current_org = '<id>'` inside
+   the request transaction (`ATOMIC_REQUESTS = True`; middleware runs outside
+   it). Celery tasks do the same per task, per organization. The application
+   connects as a role that does not own the tables and lacks `BYPASSRLS`;
+   migrations run as a separate owner role.
 
 Isolation is proven by tests: a test that deliberately bypasses the
 application filter and confirms the database still returns nothing from

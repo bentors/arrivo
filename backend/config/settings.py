@@ -13,6 +13,12 @@ if not SECRET_KEY:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY is required when DJANGO_DEBUG is not 1")
     SECRET_KEY = "dev-only-insecure-key"  # noqa: S105
 
+FERNET_KEY = os.environ.get("ARRIVO_FERNET_KEY", "")
+if not FERNET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("ARRIVO_FERNET_KEY is required when DJANGO_DEBUG is not 1")
+    FERNET_KEY = "xlp9jASZVgkBFTivBXMS9jXX3rmu3mEWnDZlmK8PUao="  # noqa: S105
+
 ALLOWED_HOSTS = [
     h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if h.strip()
 ]
@@ -20,13 +26,20 @@ ALLOWED_HOSTS = [
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.auth",
+    "django.contrib.sessions",
+    "accounts",
+    "tenancy",
+    "stores",
     "rest_framework",
     "drf_spectacular",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
 ]
 
 TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True}]
@@ -36,23 +49,60 @@ STATIC_URL = "static/"
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 
+DB_CREDENTIALS = {
+    "owner": {
+        "USER": os.environ.get("POSTGRES_OWNER_USER", "arrivo_owner"),
+        "PASSWORD": os.environ.get("POSTGRES_OWNER_PASSWORD", "arrivo_owner"),
+    },
+    "app": {
+        "USER": os.environ.get("POSTGRES_APP_USER", "arrivo_app"),
+        "PASSWORD": os.environ.get("POSTGRES_APP_PASSWORD", "arrivo_app"),
+    },
+}
+
+# The owner role migrates (make migrate sets DB_ROLE=owner); the app role serves requests.
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get("POSTGRES_DB", "arrivo"),
-        "USER": os.environ.get("POSTGRES_USER", "arrivo"),
-        "PASSWORD": os.environ.get("POSTGRES_PASSWORD", "arrivo"),
+        "NAME": os.environ.get("POSTGRES_APP_DB", "arrivo"),
+        **DB_CREDENTIALS[os.environ.get("DB_ROLE", "app")],
         "HOST": os.environ.get("POSTGRES_HOST", "db"),
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+        "ATOMIC_REQUESTS": True,
     }
 }
+
+AUTH_USER_MODEL = "accounts.User"
+
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 
 REDIS_URL = os.environ.get("REDIS_URL", "redis://redis:6379/0")
 
 CELERY_BROKER_URL = REDIS_URL
 CELERY_TASK_ALWAYS_EAGER = os.environ.get("CELERY_TASK_ALWAYS_EAGER", "0") == "1"
 
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
+
+EMAIL_BACKEND = os.environ.get(
+    "DJANGO_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
+)
+DEFAULT_FROM_EMAIL = "Arrivo <no-reply@arrivo.local>"
+
+_V = "django.contrib.auth.password_validation"
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": f"{_V}.UserAttributeSimilarityValidator"},
+    {"NAME": f"{_V}.MinimumLengthValidator"},
+    {"NAME": f"{_V}.CommonPasswordValidator"},
+    {"NAME": f"{_V}.NumericPasswordValidator"},
+]
+
+# ponytail: per-process throttle counters; move CACHES to Redis when gunicorn runs
+# several workers (phase 5). Behind the phase 5 proxy also set DRF NUM_PROXIES, otherwise
+# every client shares one throttle counter.
 REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "password_reset": "5/min", "invite": "10/min"},
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
