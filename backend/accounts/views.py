@@ -1,30 +1,39 @@
 from typing import cast
+from uuid import UUID
 
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers
+from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from accounts.models import User
+from accounts.models import Invite, Membership, Organization, Role, User, invite_url
 from accounts.serializers import (
+    InviteAcceptSerializer,
+    InviteCreatedSerializer,
+    InviteCreateSerializer,
+    InviteLookupResponseSerializer,
+    InviteTokenSerializer,
     LoginSerializer,
     MeSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetSerializer,
 )
 from accounts.tasks import send_password_reset_email
+from tenancy.views import OrgScopedMixin
 
 Detail = inline_serializer("Detail", {"detail": serializers.CharField()})
 NO_CONTENT = OpenApiResponse(description="No content")
@@ -121,3 +130,104 @@ class PasswordResetConfirmView(APIView):
         user.set_password(data.validated_data["new_password"])
         user.save(update_fields=["password"])
         return Response(status=204)
+
+
+class Gone(APIException):
+    status_code = 410
+
+
+class Conflict(APIException):
+    status_code = 409
+
+
+def _usable_invite(token: str) -> Invite:
+    # Caller runs inside ATOMIC_REQUESTS; the row lock serializes concurrent accepts.
+    invite = Invite.objects.select_for_update().filter(token_hash=Invite.hash_token(token)).first()
+    if invite is None:
+        raise NotFound
+    if invite.is_used:
+        raise Gone("Invite already used.")
+    if invite.is_expired:
+        raise Gone("Invite expired.")
+    return invite
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class InviteLookupView(APIView):
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        request=InviteTokenSerializer,
+        responses={200: InviteLookupResponseSerializer, 404: Detail, 410: Detail},
+    )
+    def post(self, request: Request) -> Response:
+        data = InviteTokenSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        invite = _usable_invite(data.validated_data["token"])
+        org = invite.organization
+        return Response({"organization_name": org.name if org else None, "role": invite.role})
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class InviteAcceptView(APIView):
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        request=InviteAcceptSerializer,
+        responses={200: MeSerializer, 400: Detail, 404: Detail, 409: Detail, 410: Detail},
+    )
+    def post(self, request: Request) -> Response:
+        data = InviteAcceptSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        v = data.validated_data
+        invite = _usable_invite(v["token"])
+        org = invite.organization
+        if org is None and not v.get("organization_name"):
+            raise ValidationError({"detail": "organization_name is required."})
+
+        if request.user.is_authenticated:
+            user = request.user
+        else:
+            if not v.get("email") or not v.get("password"):
+                raise ValidationError({"detail": "email and password are required."})
+            email = v["email"].lower()
+            if User.objects.filter(email=email).exists():
+                raise ValidationError({"detail": "Email already registered. Log in first."})
+            try:
+                validate_password(v["password"], user=User(email=email))
+            except DjangoValidationError as e:
+                raise ValidationError({"detail": " ".join(e.messages)}) from e
+            user = User.objects.create_user(email=email, password=v["password"])
+
+        if org is None:
+            org = Organization.objects.create(name=v["organization_name"])
+            role = Role.OWNER
+        else:
+            role = Role(invite.role)
+            if Membership.objects.filter(user=user, organization=org).exists():
+                raise Conflict("Already a member of this organization.")
+        Membership.objects.create(user=user, organization=org, role=role)
+
+        invite.used_at = timezone.now()
+        invite.used_by = user
+        invite.save(update_fields=["used_at", "used_by"])
+        login(request, user)
+        return Response(MeSerializer(user).data)
+
+
+class OrgInviteView(OrgScopedMixin, APIView):
+    write_roles = {"owner"}
+
+    @extend_schema(
+        request=InviteCreateSerializer,
+        responses={201: InviteCreatedSerializer, 400: Detail, 403: Detail, 404: Detail},
+    )
+    def post(self, request: Request, org_id: UUID) -> Response:
+        data = InviteCreateSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        invite, token = Invite.issue(
+            organization=Organization.objects.get(pk=self.org_id),
+            role=data.validated_data["role"],
+            created_by=cast(User, request.user),
+        )
+        return Response({"url": invite_url(token), "expires_at": invite.expires_at}, status=201)
