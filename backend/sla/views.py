@@ -68,6 +68,9 @@ class DayOffListView(_StoreScopedView):
         if StoreDayOff.objects.filter(store=store, day=data.validated_data["day"]).exists():
             raise ValidationError({"day": ["duplicate"]})
         day = data.save(organization_id=self.org_id, store=store)
+        # ponytail: recompute_open_deadlines runs in the request and locks the store and all its
+        # open clocks; fine for small stores, move it to a Celery task after commit if a store
+        # has ~10k+ open clocks
         recompute_open_deadlines(store, timezone.now())
         return Response(StoreDayOffSerializer(day).data, status=status.HTTP_201_CREATED)
 

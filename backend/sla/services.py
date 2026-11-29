@@ -40,9 +40,10 @@ def recompute_clocks(order: Order, now: datetime | None = None) -> None:
     )
     canceled = EventType.CANCELED in first
     # lock first: a concurrent days-off recompute must finish before we read days off
-    # ponytail: a clock created here while a day-off change is in flight may get the old due_at
-    # (narrow window; an open clock's due_at is recomputed on its next event). Upgrade: store-level
-    # advisory lock, shared by ingestion and exclusive in the day-off views
+    # ponytail: a clock created here while a day-off change or a store timezone change is in
+    # flight may get the old due_at (narrow window; an open clock's due_at is recomputed on its
+    # next event). Upgrade: store-level advisory lock, shared by ingestion and exclusive in the
+    # day-off views and the timezone change
     existing = {
         c.stage: c
         for c in StageClock.objects.select_for_update().filter(order=order).order_by("pk")
