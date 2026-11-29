@@ -229,6 +229,34 @@ def test_processing_failed_event_not_revived_by_invalid_resend(
     enqueue.assert_not_called()
 
 
+@pytest.mark.parametrize("offset", ["Z", "-03:00"])
+def test_offset_timestamps_accepted(world: dict[str, Any], enqueue: MagicMock, offset: str) -> None:
+    body = valid_body()
+    body["occurred_at"] = f"2026-12-03T14:05:00{offset}"
+    body["order"]["placed_at"] = f"2026-12-03T13:58:00{offset}"
+    r = post_event(world["client"], world["key"], world["secret"], body)
+    assert r.status_code == 202
+
+
+def test_naive_occurred_at_rejected(world: dict[str, Any], enqueue: MagicMock) -> None:
+    body = valid_body()
+    body["occurred_at"] = "2026-12-03T14:05:00"
+    r = post_event(world["client"], world["key"], world["secret"], body)
+    assert r.status_code == 400
+    assert r.json()["error"] == "occurred_at: naive_datetime"
+    enqueue.assert_not_called()
+
+
+def test_naive_placed_at_rejected(world: dict[str, Any], enqueue: MagicMock) -> None:
+    body = valid_body()
+    body["order"]["placed_at"] = "2026-12-03T13:58:00"
+    r = post_event(world["client"], world["key"], world["secret"], body)
+    assert r.status_code == 400
+    assert r.json()["error"] == "order.placed_at: naive_datetime"
+    [ev] = rows(world["org"].id)
+    assert ev.occurred_at is not None  # the valid occurred_at is kept
+
+
 def test_unknown_fields_stripped(world: dict[str, Any], enqueue: MagicMock) -> None:
     body = valid_body()
     body["customer"] = {"email": "ana@example.com"}

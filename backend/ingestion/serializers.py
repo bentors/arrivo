@@ -1,5 +1,6 @@
 from typing import Any
 
+from django.utils.dateparse import parse_datetime
 from rest_framework import serializers
 from rest_framework.exceptions import ErrorDetail
 
@@ -7,9 +8,25 @@ from ingestion.models import InboundEvent, Status
 from orders.models import EventType
 
 
+class AwareDateTimeField(serializers.DateTimeField):
+    """ISO 8601 with a UTC offset: DRF would silently make a naive value aware."""
+
+    default_error_messages = {"naive_datetime": "Timestamp must include a UTC offset."}
+
+    def to_internal_value(self, value: Any) -> Any:
+        if isinstance(value, str):
+            try:
+                parsed = parse_datetime(value)
+            except ValueError:
+                parsed = None  # let DRF report the usual "invalid"
+            if parsed is not None and parsed.tzinfo is None:
+                self.fail("naive_datetime")
+        return super().to_internal_value(value)
+
+
 class OrderSerializer(serializers.Serializer[Any]):
     external_id = serializers.CharField(max_length=100)
-    placed_at = serializers.DateTimeField()
+    placed_at = AwareDateTimeField()
     tracking_code = serializers.CharField(
         max_length=64, required=False, allow_null=True, default=None
     )
@@ -20,7 +37,7 @@ class EventSerializer(serializers.Serializer[Any]):
 
     event_id = serializers.CharField(max_length=100)
     type = serializers.ChoiceField(choices=EventType.choices)
-    occurred_at = serializers.DateTimeField()
+    occurred_at = AwareDateTimeField()
     order = OrderSerializer()
 
 

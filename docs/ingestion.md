@@ -33,7 +33,8 @@ the signature.
 - `event_id` (string, up to 100 chars): unique per store. Your idempotency key.
 - `type`: `order.created`, `order.paid`, `order.shipped`, `order.delivered` or
   `order.canceled`.
-- `occurred_at`: when it happened, ISO 8601 with offset.
+- `occurred_at`: when it happened, ISO 8601 with offset (a timestamp without
+  an offset is rejected as `naive_datetime`).
 - `order.external_id` (up to 100 chars): your order id.
 - `order.placed_at`: when the order was placed. Required on every event.
 - `order.tracking_code` (up to 64 chars, optional): a non-null value replaces
