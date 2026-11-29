@@ -5,7 +5,7 @@ import pytest
 
 from accounts.models import Organization
 from orders.models import Order, OrderEvent
-from sla.models import ClockStatus, SlaPolicy, SlaStage, StageClock
+from sla.models import ClockStatus, SlaPolicy, SlaStage, StageClock, StoreDayOff
 from sla.services import recompute_clocks
 from stores.models import Store
 from tenancy.context import tenant_context
@@ -193,3 +193,33 @@ def test_recompute_is_idempotent(org: Organization, store: Store) -> None:
     second = {s: (c.pk, c.due_at, c.status) for s, c in clocks(order).items()}
     assert first == second
     assert len(second) == 2
+
+
+def test_finished_clock_due_at_is_frozen(org: Organization, store: Store) -> None:
+    order = make_order(org, store)
+    add_events(order, [("order.paid", sp(7)), ("order.shipped", sp(8))])
+    recompute(order, sp(8, 11))
+    assert clocks(order)["handling"].due_at == sp(9, 23, 59, 59)
+    with tenant_context(org.id):
+        StoreDayOff.objects.create(organization=org, store=store, day=sp(8).date())
+    recompute(order, sp(8, 11))
+    h = clocks(order)["handling"]
+    assert h.due_at == sp(9, 23, 59, 59)
+    assert h.status == ClockStatus.MET
+    # An earlier start moves started_at, so due_at is recomputed with the day off:
+    # Mon 7 = 1, Tue 8 is off, Wed 9 = 2 (without the day off it would be Tue 8).
+    add_events(order, [("order.paid", sp(4))])
+    recompute(order, sp(8, 11))
+    h = clocks(order)["handling"]
+    assert h.started_at == sp(4)
+    assert h.due_at == sp(9, 23, 59, 59)
+    assert h.status == ClockStatus.MET
+
+
+def test_open_clock_counts_store_days_off(org: Organization, store: Store) -> None:
+    with tenant_context(org.id):
+        StoreDayOff.objects.create(organization=org, store=store, day=sp(8).date())
+    order = make_order(org, store)
+    add_events(order, [("order.paid", sp(7))])
+    recompute(order, sp(7, 11))
+    assert clocks(order)["handling"].due_at == sp(10, 23, 59, 59)
