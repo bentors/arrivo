@@ -37,7 +37,8 @@ the signature.
 - `order.external_id` (up to 100 chars): your order id.
 - `order.placed_at`: when the order was placed. Required on every event.
 - `order.tracking_code` (up to 64 chars, optional): a non-null value replaces
-  the stored one; `null` never clears it.
+  the stored one only if its event's `occurred_at` is not older than the
+  order's other events; `null` never clears it.
 
 Unknown fields are dropped and never stored. Do not send customer data. The
 raw body is never persisted or logged.

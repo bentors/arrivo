@@ -103,6 +103,12 @@ def test_tracking_code_kept_when_null(world: dict[str, Any]) -> None:
     assert order_of(world)[0].tracking_code == "BR999"
 
 
+def test_tracking_code_from_older_event_does_not_override(world: dict[str, Any]) -> None:
+    run(world, make_event(world, "e1", "order.shipped", "2026-12-03T11:00:00+00:00", "BR222"))
+    run(world, make_event(world, "e2", "order.shipped", "2026-12-03T10:00:00+00:00", "BR111"))
+    assert order_of(world)[0].tracking_code == "BR222"
+
+
 def test_processing_twice_creates_one_order_event(world: dict[str, Any]) -> None:
     ev = make_event(world, "e1", "order.paid", "2026-12-03T09:00:00+00:00")
     run(world, ev)

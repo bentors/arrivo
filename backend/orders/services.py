@@ -1,5 +1,6 @@
 from collections.abc import Iterable
 
+from django.db.models import Max
 from django.utils.dateparse import parse_datetime
 
 from ingestion.models import InboundEvent
@@ -50,7 +51,10 @@ def apply_event(event: InboundEvent) -> OrderEvent:
         inbound_event=event,
     )
     if data.get("tracking_code") is not None:
-        order.tracking_code = data["tracking_code"]
+        # event time, not processing order: an older event must not override a newer code
+        latest = order.events.exclude(pk=order_event.pk).aggregate(m=Max("occurred_at"))["m"]
+        if latest is None or event.occurred_at >= latest:
+            order.tracking_code = data["tracking_code"]
     order.current_stage = derive_stage(order.events.values_list("type", flat=True))
     order.save()
     return order_event
