@@ -125,11 +125,14 @@ def update_open_statuses(now: datetime) -> int:
     """Move open clocks along on_track -> at_risk -> breached. Needs an active tenant context."""
     # ponytail: scans all open clocks per org; move the at_risk/breached rules into SQL on
     # due_at if open clocks pass ~100k
-    changed = []
-    # skip_locked: rows a recompute is writing are picked up on the next run; never blocks ingestion
-    for clock in StageClock.objects.select_for_update(skip_locked=True).filter(
+    changed = 0
+    # The scan takes no row locks; only the rows whose status changes are locked (until the org's
+    # transaction commits). Each write is conditional on the row still being as read, so a clock
+    # finished or recomputed meanwhile no longer matches and is left alone. pk order matches the
+    # other clock lockers, so no deadlock.
+    for clock in StageClock.objects.filter(
         finished_at__isnull=True, status__in=[ClockStatus.ON_TRACK, ClockStatus.AT_RISK]
-    ):
+    ).order_by("pk"):
         status = clock_status(
             started_at=clock.started_at,
             due_at=clock.due_at,
@@ -138,7 +141,7 @@ def update_open_statuses(now: datetime) -> int:
             now=now,
         )
         if status != clock.status:
-            clock.status = status
-            changed.append(clock)
-    StageClock.objects.bulk_update(changed, ["status"])
-    return len(changed)
+            changed += StageClock.objects.filter(
+                pk=clock.pk, status=clock.status, due_at=clock.due_at, finished_at__isnull=True
+            ).update(status=status)
+    return changed

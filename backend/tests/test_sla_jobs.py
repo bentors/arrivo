@@ -1,10 +1,12 @@
 from datetime import UTC, datetime, timedelta
 from itertools import count
+from typing import Any
 
 import pytest
 from django.conf import settings
 
 from orders.models import Order
+from sla.calendar import clock_status
 from sla.models import ClockStatus, SlaStage, StageClock
 from sla.tasks import refresh_open_clocks
 from stores.models import Store
@@ -70,6 +72,25 @@ def test_refresh_moves_open_clocks(monkeypatch: pytest.MonkeyPatch) -> None:
     assert status_of(store_a, met) == ClockStatus.MET
     assert status_of(store_a, canceled) == ClockStatus.CANCELED
     assert status_of(store_b, other) == ClockStatus.BREACHED
+
+
+def test_refresh_skips_clock_changed_since_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = make_store(make_org("A"))
+    monkeypatch.setattr("sla.tasks.timezone.now", lambda: START + timedelta(days=9))
+    clock_id = make_clock(store, ClockStatus.ON_TRACK)
+    real = clock_status
+
+    def racing(**kwargs: Any) -> ClockStatus:
+        # the row is finished by someone else between our read and our write
+        StageClock.objects.filter(id=clock_id).update(
+            status=ClockStatus.MET, finished_at=START + timedelta(days=2)
+        )
+        return real(**kwargs)
+
+    monkeypatch.setattr("sla.services.clock_status", racing)
+
+    assert refresh_open_clocks() == 0
+    assert status_of(store, clock_id) == ClockStatus.MET
 
 
 def test_beat_schedule_registered() -> None:
