@@ -11,6 +11,7 @@ from ingestion.models import InboundEvent, Status
 from ingestion.signing import sign
 from ingestion.tasks import process_inbound_event
 from orders.models import Order, OrderEvent
+from sla.models import StageClock
 from tenancy.context import tenant_context
 from tests.factories import make_api_key, make_org, make_store
 
@@ -122,6 +123,12 @@ def test_rejected_event_not_processed(world: dict[str, Any]) -> None:
     with tenant_context(world["org"].id):
         assert Order.objects.count() == 0
         assert InboundEvent.objects.get(id=ev.id).status == Status.REJECTED
+
+
+def test_processing_creates_stage_clock(world: dict[str, Any]) -> None:
+    run(world, make_event(world, "e1", "order.paid", "2026-12-03T09:00:00+00:00"))
+    with tenant_context(world["org"].id):
+        assert list(StageClock.objects.values_list("stage", flat=True)) == ["handling"]
 
 
 def test_end_to_end_via_endpoint(

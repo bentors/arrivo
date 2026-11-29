@@ -303,6 +303,29 @@ after normalization knows where an event came from.
   target onto it and computes `due_at`. Changing a policy applies only to
   stages that start afterwards. If a late event corrects `started_at`,
   `due_at` is recomputed with the target stored on the clock.
+- **Clocks are derived from the timeline.** After every processed event the
+  order's clocks are recomputed from its events, so a late or out of order
+  event corrects them. Handling runs from `order.paid` to `order.shipped`;
+  transit runs from `order.shipped` to `order.delivered`.
+- **Default targets are lazy.** The defaults are 2 business days for handling
+  and 7 for transit. A store has policy rows only after it saves its policy;
+  any stage without a row falls back to the default, so existing stores need
+  no data migration.
+- **When `due_at` changes.** It is recomputed while the clock is open, or when
+  `started_at` changes, always using the target stored on the clock. A
+  finished clock keeps its `due_at`. Changing the policy changes no existing
+  clock.
+- **Earliest event per type counts.** The start is the earliest start event
+  and the finish is the earliest finish event. A finish earlier than its start
+  is clamped to the start, so the clock has zero duration and is `met`, and
+  metrics never see negative durations.
+- **Cancellation.** If the timeline has an `order.canceled` event, every clock
+  without a finish becomes `canceled`. A clock that already has a finish keeps
+  `met` or `missed`.
+- **No start event, no clock.** A stage with no start event has no clock; if
+  one exists anyway it is deleted, so clocks always match the timeline.
+- **Breached is not final.** A late finish event turns a `breached` clock into
+  `met` or `missed` on the next recompute.
 - Status of a clock: `on_track`, `at_risk` (80% or more of the wall-clock
   time between `started_at` and `due_at` used), `breached` (past `due_at`, not finished), `met`, `missed` (finished
   after `due_at`).
