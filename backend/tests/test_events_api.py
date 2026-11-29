@@ -167,6 +167,68 @@ def test_duplicate_event_returns_original(
     assert enqueue.call_count == 1
 
 
+def _processing_failed(world: dict[str, Any], enqueue: MagicMock) -> InboundEvent:
+    post_event(world["client"], world["key"], world["secret"], valid_body())
+    old = timezone.now() - timedelta(days=2)
+    with tenant_context(world["org"].id):
+        InboundEvent.objects.update(
+            status="rejected", error="processing: failed", processed_at=old, received_at=old
+        )
+    enqueue.reset_mock()
+    [ev] = rows(world["org"].id)
+    return ev
+
+
+def test_processing_failed_event_revived_by_resend(
+    world: dict[str, Any], enqueue: MagicMock, django_capture_on_commit_callbacks: CaptureCommit
+) -> None:
+    before = _processing_failed(world, enqueue)
+    body = valid_body()
+    body["type"] = "order.shipped"
+    with django_capture_on_commit_callbacks(execute=True):
+        r = post_event(world["client"], world["key"], world["secret"], body)
+    assert r.status_code == 202
+    assert r.json() == {"id": before.id, "status": "pending", "error": None}
+    [ev] = rows(world["org"].id)
+    assert ev.status == "pending"
+    assert ev.error is None
+    assert ev.processed_at is None
+    assert ev.event_type == "order.shipped"
+    assert ev.payload["type"] == "order.shipped"
+    assert ev.received_at > before.received_at
+    enqueue.assert_called_once_with(str(world["org"].id), ev.id)
+
+
+def test_validation_rejected_event_stays_final(world: dict[str, Any], enqueue: MagicMock) -> None:
+    bad = valid_body()
+    bad["type"] = "order.lost"
+    first = post_event(world["client"], world["key"], world["secret"], bad)
+    second = post_event(world["client"], world["key"], world["secret"], valid_body())
+    assert second.status_code == 200
+    assert second.json() == first.json()
+    assert second.json()["status"] == "rejected"
+    enqueue.assert_not_called()
+
+
+def test_processing_failed_event_not_revived_by_invalid_resend(
+    world: dict[str, Any], enqueue: MagicMock
+) -> None:
+    before = _processing_failed(world, enqueue)
+    bad = valid_body()
+    del bad["occurred_at"]
+    r = post_event(world["client"], world["key"], world["secret"], bad)
+    assert r.status_code == 200
+    assert r.json() == {"id": before.id, "status": "rejected", "error": "processing: failed"}
+    [ev] = rows(world["org"].id)
+    assert (ev.status, ev.error, ev.payload, ev.received_at) == (
+        before.status,
+        before.error,
+        before.payload,
+        before.received_at,
+    )
+    enqueue.assert_not_called()
+
+
 def test_unknown_fields_stripped(world: dict[str, Any], enqueue: MagicMock) -> None:
     body = valid_body()
     body["customer"] = {"email": "ana@example.com"}

@@ -2,6 +2,7 @@ from typing import Any, cast
 
 from django.db import transaction
 from django.db.models import QuerySet
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 from rest_framework.exceptions import NotFound, ParseError, UnsupportedMediaType
@@ -26,6 +27,7 @@ from tenancy.context import tenant_context
 from tenancy.views import OrgScopedMixin
 
 MAX_EVENT_ID = 100
+PROCESSING_FAILED = "processing: failed"  # error the 24h sweeper sets (ingestion.tasks)
 
 
 def _is_utf8(value: str) -> bool:
@@ -100,13 +102,29 @@ class EventReceiveView(APIView):
                 external_event_id=event_id,
                 defaults=defaults,
             )
-            if created and valid:
+            revived = False
+            if not created and valid:
+                # the 24h sweeper rejects valid events when workers are down: a resend revives them
+                revived = bool(
+                    InboundEvent.objects.filter(
+                        pk=event.pk, status=EventStatus.REJECTED, error=PROCESSING_FAILED
+                    ).update(
+                        **defaults,
+                        status=EventStatus.PENDING,
+                        error=None,
+                        processed_at=None,
+                        received_at=timezone.now(),
+                    )
+                )
+                if revived:
+                    event.refresh_from_db()
+            if (created or revived) and valid:
                 org_id, pk = str(key.organization_id), event.id
                 # robust: a broker error after commit must not 500 a stored event (sweeper requeues)
                 transaction.on_commit(lambda: process_inbound_event.delay(org_id, pk), robust=True)
 
         code: int
-        if not created:
+        if not created and not revived:
             code = status.HTTP_200_OK
         else:
             code = status.HTTP_202_ACCEPTED if valid else status.HTTP_400_BAD_REQUEST

@@ -61,7 +61,9 @@ Receipt: `{"id": 1, "status": "pending" | "processed" | "rejected", "error": nul
 
 Retry on `5xx` and `429` with the same `event_id`; duplicates are safe. Never
 retry on `400` or `401`: fix the request instead. A rejected `event_id` is
-final: send the corrected event with a new `event_id`.
+final: send the corrected event with a new `event_id`, except events rejected
+with `processing: failed` (Arrivo could not process them within 24 hours);
+resend those with the same `event_id`.
 
 ## Signing examples
 
