@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 
+from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -116,6 +117,16 @@ REST_FRAMEWORK = {
 LANGUAGE_CODE = "pt-br"
 TIME_ZONE = "America/Sao_Paulo"
 CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    "requeue-pending-events": {
+        "task": "ingestion.tasks.requeue_pending_events",
+        "schedule": crontab(minute="*/10"),
+    },
+    "purge-old-events": {
+        "task": "ingestion.tasks.purge_old_events",
+        "schedule": crontab(hour=3, minute=30),
+    },
+}
 USE_I18N = True
 USE_TZ = True
 

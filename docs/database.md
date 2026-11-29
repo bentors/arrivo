@@ -249,6 +249,7 @@ only through narrow, reviewed code paths and is covered by permission tests.
   `orders_orderevent.inbound_event_id` becomes null through a composite FK
   `ON DELETE SET NULL (inbound_event_id)` (PostgreSQL 15+ column list), so
   `organization_id` stays set.
+- Events still pending 24 hours after receipt are marked rejected (`processing: failed`).
 - Rejected events keep `event_type` and `occurred_at` when those fields are
   valid (a choice value and a timestamp, no PII): blank/null only when that
   field is itself invalid.
