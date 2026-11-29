@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from orders.models import EventType, Order
 from sla.calendar import clock_status, compute_due_at
-from sla.models import SlaPolicy, SlaStage, StageClock, StoreDayOff
+from sla.models import ClockStatus, SlaPolicy, SlaStage, StageClock, StoreDayOff
 
 DEFAULT_TARGETS: dict[SlaStage, int] = {SlaStage.HANDLING: 2, SlaStage.TRANSIT: 7}
 
@@ -80,3 +80,26 @@ def recompute_clocks(order: Order, now: datetime | None = None) -> None:
             now=now,
         )
         clock.save()
+
+
+def update_open_statuses(now: datetime) -> int:
+    """Move open clocks along on_track -> at_risk -> breached. Needs an active tenant context."""
+    # ponytail: scans all open clocks per org; move the at_risk/breached rules into SQL on
+    # due_at if open clocks pass ~100k
+    changed = []
+    # skip_locked: rows a recompute is writing are picked up on the next run; never blocks ingestion
+    for clock in StageClock.objects.select_for_update(skip_locked=True).filter(
+        finished_at__isnull=True, status__in=[ClockStatus.ON_TRACK, ClockStatus.AT_RISK]
+    ):
+        status = clock_status(
+            started_at=clock.started_at,
+            due_at=clock.due_at,
+            finished_at=None,
+            canceled=False,
+            now=now,
+        )
+        if status != clock.status:
+            clock.status = status
+            changed.append(clock)
+    StageClock.objects.bulk_update(changed, ["status"])
+    return len(changed)

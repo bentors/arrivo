@@ -545,6 +545,75 @@ paths:
                 items:
                   $ref: '#/components/schemas/RejectedEvent'
           description: ''
+  /api/orgs/{org_id}/stores/{store_id}/sla-policy/:
+    get:
+      operationId: orgs_stores_sla_policy_retrieve
+      description: Read and replace the SLA targets (business days per stage) of a
+        store.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaPolicy'
+          description: ''
+    put:
+      operationId: orgs_stores_sla_policy_update
+      description: Read and replace the SLA targets (business days per stage) of a
+        store.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlaPolicy'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SlaPolicy'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SlaPolicy'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaPolicy'
+          description: ''
   /api/v1/events:
     post:
       operationId: v1_events_create
@@ -918,6 +987,20 @@ components:
         * `owner` - Owner
         * `member` - Member
         * `viewer` - Viewer
+    SlaPolicy:
+      type: object
+      properties:
+        handling:
+          type: integer
+          maximum: 60
+          minimum: 1
+        transit:
+          type: integer
+          maximum: 60
+          minimum: 1
+      required:
+      - handling
+      - transit
     Store:
       type: object
       properties:

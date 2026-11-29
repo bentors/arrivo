@@ -310,7 +310,7 @@ after normalization knows where an event came from.
 - **Default targets are lazy.** The defaults are 2 business days for handling
   and 7 for transit. A store has policy rows only after it saves its policy;
   any stage without a row falls back to the default, so existing stores need
-  no data migration.
+  no data migration. Targets are 1 to 60 business days (API validation).
 - **When `due_at` changes.** It is recomputed while the clock is open, or when
   `started_at` changes, always using the target stored on the clock. A
   finished clock keeps its `due_at`. Changing the policy changes no existing
@@ -329,8 +329,12 @@ after normalization knows where an event came from.
 - Status of a clock: `on_track`, `at_risk` (80% or more of the wall-clock
   time between `started_at` and `due_at` used), `breached` (past `due_at`, not finished), `met`, `missed` (finished
   after `due_at`).
-- Celery beat runs every 15 minutes and updates open clocks with simple
-  indexed queries on `due_at`. Status changes trigger alerts.
+- Celery beat runs every 15 minutes and only updates the statuses of open
+  clocks (`on_track` to `at_risk` to `breached`), using the same Python rule as
+  the recompute, so there is one rule in one place. It scans all open clocks
+  per organization; the rules move into SQL on `due_at` if open clocks pass
+  about 100k. Status changes do not trigger anything yet: alerts come in
+  phase 4.
 
 ## 12. Alerts
 

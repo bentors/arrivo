@@ -252,6 +252,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{org_id}/stores/{store_id}/sla-policy/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read and replace the SLA targets (business days per stage) of a store. */
+        get: operations["orgs_stores_sla_policy_retrieve"];
+        /** @description Read and replace the SLA targets (business days per stage) of a store. */
+        put: operations["orgs_stores_sla_policy_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events": {
         parameters: {
             query?: never;
@@ -414,6 +432,10 @@ export interface components {
          * @enum {string}
          */
         RoleEnum: "owner" | "member" | "viewer";
+        SlaPolicy: {
+            handling: number;
+            transit: number;
+        };
         Store: {
             /** Format: uuid */
             readonly id: string;
@@ -951,6 +973,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RejectedEvent"][];
+                };
+            };
+        };
+    };
+    orgs_stores_sla_policy_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaPolicy"];
+                };
+            };
+        };
+    };
+    orgs_stores_sla_policy_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlaPolicy"];
+                "application/x-www-form-urlencoded": components["schemas"]["SlaPolicy"];
+                "multipart/form-data": components["schemas"]["SlaPolicy"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaPolicy"];
                 };
             };
         };

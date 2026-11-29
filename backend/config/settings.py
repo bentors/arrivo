@@ -127,6 +127,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "ingestion.tasks.purge_old_events",
         "schedule": crontab(hour=3, minute=30),
     },
+    "refresh-open-clocks": {
+        "task": "sla.tasks.refresh_open_clocks",
+        "schedule": crontab(minute="*/15"),
+    },
 }
 USE_I18N = True
 USE_TZ = True

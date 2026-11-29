@@ -1,0 +1,77 @@
+from datetime import UTC, datetime, timedelta
+from itertools import count
+
+import pytest
+from django.conf import settings
+
+from orders.models import Order
+from sla.models import ClockStatus, SlaStage, StageClock
+from sla.tasks import refresh_open_clocks
+from stores.models import Store
+from tenancy.context import tenant_context
+from tests.factories import make_org, make_store
+
+pytestmark = pytest.mark.django_db
+
+START = datetime(2026, 12, 1, 10, tzinfo=UTC)
+DUE = START + timedelta(days=10)  # at_risk from START + 8 days
+_ids = count()
+
+
+def make_clock(store: Store, status: str, *, finished: bool = False) -> int:
+    with tenant_context(store.organization_id):
+        order = Order.objects.create(
+            organization_id=store.organization_id,
+            store=store,
+            external_id=f"O-{next(_ids)}",
+            current_stage="paid",
+            placed_at=START,
+        )
+        clock = StageClock.objects.create(
+            organization_id=store.organization_id,
+            order=order,
+            stage=SlaStage.HANDLING,
+            target_business_days=2,
+            started_at=START,
+            due_at=DUE,
+            finished_at=START + timedelta(days=1) if finished else None,
+            status=status,
+        )
+    return int(clock.id)
+
+
+def status_of(store: Store, clock_id: int) -> str:
+    with tenant_context(store.organization_id):
+        return str(StageClock.objects.get(id=clock_id).status)
+
+
+def test_refresh_moves_open_clocks(monkeypatch: pytest.MonkeyPatch) -> None:
+    store_a, store_b = make_store(make_org("A")), make_store(make_org("B"))
+    now = START + timedelta(days=9)
+    monkeypatch.setattr("sla.tasks.timezone.now", lambda: now)
+    risk = make_clock(store_a, ClockStatus.ON_TRACK)
+    late = make_clock(store_a, ClockStatus.AT_RISK)
+    # past due but still reads at_risk: moves to breached
+    with tenant_context(store_a.organization_id):
+        StageClock.objects.filter(id=late).update(due_at=START + timedelta(days=5))
+    fine = make_clock(store_a, ClockStatus.ON_TRACK)
+    with tenant_context(store_a.organization_id):
+        StageClock.objects.filter(id=fine).update(started_at=now - timedelta(days=1))
+    met = make_clock(store_a, ClockStatus.MET, finished=True)
+    canceled = make_clock(store_a, ClockStatus.CANCELED)
+    other = make_clock(store_b, ClockStatus.ON_TRACK)
+    with tenant_context(store_b.organization_id):
+        StageClock.objects.filter(id=other).update(due_at=START + timedelta(days=3))
+
+    assert refresh_open_clocks() == 3
+    assert status_of(store_a, risk) == ClockStatus.AT_RISK
+    assert status_of(store_a, late) == ClockStatus.BREACHED
+    assert status_of(store_a, fine) == ClockStatus.ON_TRACK
+    assert status_of(store_a, met) == ClockStatus.MET
+    assert status_of(store_a, canceled) == ClockStatus.CANCELED
+    assert status_of(store_b, other) == ClockStatus.BREACHED
+
+
+def test_beat_schedule_registered() -> None:
+    tasks = {e["task"] for e in settings.CELERY_BEAT_SCHEDULE.values()}
+    assert "sla.tasks.refresh_open_clocks" in tasks
