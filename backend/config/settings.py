@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 
+from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -30,6 +31,8 @@ INSTALLED_APPS = [
     "accounts",
     "tenancy",
     "stores",
+    "ingestion",
+    "orders",
     "rest_framework",
     "drf_spectacular",
 ]
@@ -102,13 +105,28 @@ AUTH_PASSWORD_VALIDATORS = [
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
-    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "password_reset": "5/min", "invite": "10/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "login": "10/min",
+        "password_reset": "5/min",
+        "invite": "10/min",
+        "events": "600/min",
+    },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
 LANGUAGE_CODE = "pt-br"
 TIME_ZONE = "America/Sao_Paulo"
 CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    "requeue-pending-events": {
+        "task": "ingestion.tasks.requeue_pending_events",
+        "schedule": crontab(minute="*/10"),
+    },
+    "purge-old-events": {
+        "task": "ingestion.tasks.purge_old_events",
+        "schedule": crontab(hour=3, minute=30),
+    },
+}
 USE_I18N = True
 USE_TZ = True
 

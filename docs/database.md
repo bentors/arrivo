@@ -98,8 +98,8 @@ erDiagram
         uuid store_id FK
         text source "api | nuvemshop | melhorenvio"
         text external_event_id
-        text event_type
-        timestamptz occurred_at
+        text event_type "blank when rejected"
+        timestamptz occurred_at "null when rejected"
         jsonb payload "sanitized, allowlisted fields only"
         text status "pending | processed | rejected"
         text error "nullable"
@@ -123,7 +123,7 @@ erDiagram
         bigint order_id FK
         text type
         timestamptz occurred_at
-        bigint inbound_event_id FK "nullable"
+        bigint inbound_event_id FK "nullable, ON DELETE SET NULL"
         timestamptz created_at
     }
     sla_slapolicy {
@@ -244,8 +244,15 @@ only through narrow, reviewed code paths and is covered by permission tests.
 
 ## Data retention
 
-- `ingestion_inboundevent`: processed events older than 90 days are deleted
-  by a Celery beat job. Orders and their timeline are kept.
+- `ingestion_inboundevent`: processed and rejected events older than 90 days
+  are deleted by a Celery beat job. Orders and their timeline are kept:
+  `orders_orderevent.inbound_event_id` becomes null through a composite FK
+  `ON DELETE SET NULL (inbound_event_id)` (PostgreSQL 15+ column list), so
+  `organization_id` stays set.
+- Events still pending 24 hours after receipt are marked rejected (`processing: failed`).
+- Rejected events keep `event_type` and `occurred_at` when those fields are
+  valid (a choice value and a timestamp, no PII): blank/null only when that
+  field is itself invalid.
 - Demo organization: deleted and recreated nightly.
 - Customer data: none until phase 7. When the customer pre-alert arrives,
   its fields and their retention get their own section here.

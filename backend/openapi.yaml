@@ -515,6 +515,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiKey'
           description: ''
+  /api/orgs/{org_id}/stores/{store_id}/rejected-events/:
+    get:
+      operationId: orgs_stores_rejected_events_list
+      description: The latest rejected events of a store, newest first.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RejectedEvent'
+          description: ''
+  /api/v1/events:
+    post:
+      operationId: v1_events_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+          description: ''
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+          description: ''
 components:
   schemas:
     ApiKey:
@@ -602,6 +662,25 @@ components:
           type: string
       required:
       - detail
+    Event:
+      type: object
+      description: 'Allowlist of stored fields: anything else in the body is dropped.'
+      properties:
+        event_id:
+          type: string
+          maxLength: 100
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        occurred_at:
+          type: string
+          format: date-time
+        order:
+          $ref: '#/components/schemas/Order'
+      required:
+      - event_id
+      - occurred_at
+      - order
+      - type
     Health:
       type: object
       properties:
@@ -712,6 +791,22 @@ components:
       required:
       - organization
       - role
+    Order:
+      type: object
+      properties:
+        external_id:
+          type: string
+          maxLength: 100
+        placed_at:
+          type: string
+          format: date-time
+        tracking_code:
+          type: string
+          nullable: true
+          maxLength: 64
+      required:
+      - external_id
+      - placed_at
     OrganizationRef:
       type: object
       properties:
@@ -763,6 +858,56 @@ components:
           type: string
           format: date-time
           readOnly: true
+    Receipt:
+      type: object
+      properties:
+        id:
+          type: integer
+        status:
+          $ref: '#/components/schemas/ReceiptStatusEnum'
+        error:
+          type: string
+          nullable: true
+      required:
+      - error
+      - id
+      - status
+    ReceiptStatusEnum:
+      enum:
+      - pending
+      - processed
+      - rejected
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `processed` - Processed
+        * `rejected` - Rejected
+    RejectedEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        external_event_id:
+          type: string
+          readOnly: true
+        event_type:
+          type: string
+          readOnly: true
+        error:
+          type: string
+          readOnly: true
+          nullable: true
+        received_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - error
+      - event_type
+      - external_event_id
+      - id
+      - received_at
     RoleEnum:
       enum:
       - owner
@@ -794,6 +939,20 @@ components:
       - created_at
       - id
       - name
+    TypeEnum:
+      enum:
+      - order.created
+      - order.paid
+      - order.shipped
+      - order.delivered
+      - order.canceled
+      type: string
+      description: |-
+        * `order.created` - Created
+        * `order.paid` - Paid
+        * `order.shipped` - Shipped
+        * `order.delivered` - Delivered
+        * `order.canceled` - Canceled
   securitySchemes:
     cookieAuth:
       type: apiKey
