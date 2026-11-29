@@ -515,6 +515,103 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiKey'
           description: ''
+  /api/orgs/{org_id}/stores/{store_id}/days-off/:
+    get:
+      operationId: orgs_stores_days_off_list
+      description: List and add the days a store is closed; open deadlines move accordingly.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StoreDayOff'
+          description: ''
+    post:
+      operationId: orgs_stores_days_off_create
+      description: List and add the days a store is closed; open deadlines move accordingly.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreDayOff'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StoreDayOff'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StoreDayOff'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StoreDayOff'
+          description: ''
+  /api/orgs/{org_id}/stores/{store_id}/days-off/{id}/:
+    delete:
+      operationId: orgs_stores_days_off_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/orgs/{org_id}/stores/{store_id}/rejected-events/:
     get:
       operationId: orgs_stores_rejected_events_list
@@ -544,6 +641,75 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/RejectedEvent'
+          description: ''
+  /api/orgs/{org_id}/stores/{store_id}/sla-policy/:
+    get:
+      operationId: orgs_stores_sla_policy_retrieve
+      description: Read and replace the SLA targets (business days per stage) of a
+        store.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaPolicy'
+          description: ''
+    put:
+      operationId: orgs_stores_sla_policy_update
+      description: Read and replace the SLA targets (business days per stage) of a
+        store.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlaPolicy'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SlaPolicy'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SlaPolicy'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaPolicy'
           description: ''
   /api/v1/events:
     post:
@@ -918,6 +1084,20 @@ components:
         * `owner` - Owner
         * `member` - Member
         * `viewer` - Viewer
+    SlaPolicy:
+      type: object
+      properties:
+        handling:
+          type: integer
+          maximum: 60
+          minimum: 1
+        transit:
+          type: integer
+          maximum: 60
+          minimum: 1
+      required:
+      - handling
+      - transit
     Store:
       type: object
       properties:
@@ -939,6 +1119,22 @@ components:
       - created_at
       - id
       - name
+    StoreDayOff:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        day:
+          type: string
+          format: date
+        reason:
+          type: string
+          default: ''
+          maxLength: 120
+      required:
+      - day
+      - id
     TypeEnum:
       enum:
       - order.created

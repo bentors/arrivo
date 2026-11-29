@@ -7,6 +7,7 @@ from django.utils import timezone
 from accounts.models import Organization
 from ingestion.models import InboundEvent, Status
 from orders.services import apply_event
+from sla.services import recompute_clocks
 from tenancy.context import tenant_context
 
 RETENTION_DAYS = 90
@@ -20,7 +21,8 @@ def process_inbound_event(org_id: str, event_id: int) -> None:
         event = InboundEvent.objects.select_for_update().filter(id=event_id).first()
         if event is None or event.status != Status.PENDING:
             return
-        apply_event(event)
+        order_event = apply_event(event)
+        recompute_clocks(order_event.order)
         event.status = Status.PROCESSED
         event.processed_at = timezone.now()
         event.save(update_fields=["status", "processed_at"])

@@ -11,6 +11,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
+from sla.services import recompute_open_deadlines
 from stores.crypto import encrypt
 from stores.models import ApiKey, Store
 from stores.serializers import (
@@ -46,6 +47,12 @@ class StoreViewSet(
 
     def perform_create(self, serializer: BaseSerializer[Store]) -> None:
         serializer.save(organization_id=self.org_id)
+
+    def perform_update(self, serializer: BaseSerializer[Store]) -> None:
+        old_tz = serializer.instance.timezone if serializer.instance else None
+        store = serializer.save()
+        if store.timezone != old_tz:
+            recompute_open_deadlines(store, timezone.now())  # days are counted in store tz
 
 
 class ApiKeyViewSet(OrgScopedMixin, viewsets.GenericViewSet[ApiKey]):

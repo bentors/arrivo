@@ -69,6 +69,9 @@ export function StoresPage() {
               <span className="text-neutral-500">{s.timezone}</span>
             </span>
             <span className="flex gap-4">
+              <Link to={`/o/${orgId}/stores/${s.id}/sla`} className={linkClass}>
+                Prazos
+              </Link>
               <Link to={`/o/${orgId}/stores/${s.id}/api-keys`} className={linkClass}>
                 Chaves de API
               </Link>

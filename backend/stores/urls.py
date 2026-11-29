@@ -2,6 +2,7 @@ from django.urls import path
 from rest_framework.routers import SimpleRouter
 
 from ingestion.views import RejectedEventListView
+from sla.views import DayOffDetailView, DayOffListView, SlaPolicyView
 from stores.views import ApiKeyViewSet, StoreViewSet
 
 router = SimpleRouter()
@@ -21,6 +22,17 @@ urlpatterns = [
         "stores/<uuid:store_id>/rejected-events/",
         RejectedEventListView.as_view(),
         name="rejected-event-list",
+    ),
+    path(
+        "stores/<uuid:store_id>/sla-policy/",
+        SlaPolicyView.as_view(),
+        name="sla-policy",
+    ),
+    path("stores/<uuid:store_id>/days-off/", DayOffListView.as_view(), name="day-off-list"),
+    path(
+        "stores/<uuid:store_id>/days-off/<int:pk>/",
+        DayOffDetailView.as_view(),
+        name="day-off-detail",
     ),
     *router.urls,
 ]
