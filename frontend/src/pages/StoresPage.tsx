@@ -68,9 +68,14 @@ export function StoresPage() {
               <span className="font-medium text-neutral-900">{s.name}</span>{" "}
               <span className="text-neutral-500">{s.timezone}</span>
             </span>
-            <Link to={`/o/${orgId}/stores/${s.id}/api-keys`} className={linkClass}>
-              Chaves de API
-            </Link>
+            <span className="flex gap-4">
+              <Link to={`/o/${orgId}/stores/${s.id}/api-keys`} className={linkClass}>
+                Chaves de API
+              </Link>
+              <Link to={`/o/${orgId}/stores/${s.id}/rejected-events`} className={linkClass}>
+                Eventos rejeitados
+              </Link>
+            </span>
           </li>
         ))}
       </ul>

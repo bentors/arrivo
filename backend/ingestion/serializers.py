@@ -3,7 +3,7 @@ from typing import Any
 from rest_framework import serializers
 from rest_framework.exceptions import ErrorDetail
 
-from ingestion.models import Status
+from ingestion.models import InboundEvent, Status
 from orders.models import EventType
 
 
@@ -28,6 +28,13 @@ class ReceiptSerializer(serializers.Serializer[Any]):
     id = serializers.IntegerField()
     status = serializers.ChoiceField(choices=Status.choices)
     error = serializers.CharField(allow_null=True)
+
+
+class RejectedEventSerializer(serializers.ModelSerializer[InboundEvent]):
+    class Meta:
+        model = InboundEvent
+        fields = ["id", "external_event_id", "event_type", "error", "received_at"]
+        read_only_fields = fields
 
 
 def _codes(errors: Any, path: str) -> list[tuple[str, str]]:

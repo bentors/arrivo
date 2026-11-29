@@ -235,6 +235,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{org_id}/stores/{store_id}/rejected-events/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The latest rejected events of a store, newest first. */
+        get: operations["orgs_stores_rejected_events_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events": {
         parameters: {
             query?: never;
@@ -382,6 +399,14 @@ export interface components {
          * @enum {string}
          */
         ReceiptStatusEnum: "pending" | "processed" | "rejected";
+        RejectedEvent: {
+            readonly id: number;
+            readonly external_event_id: string;
+            readonly event_type: string;
+            readonly error: string | null;
+            /** Format: date-time */
+            readonly received_at: string;
+        };
         /**
          * @description * `owner` - Owner
          *     * `member` - Member
@@ -904,6 +929,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiKey"];
+                };
+            };
+        };
+    };
+    orgs_stores_rejected_events_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RejectedEvent"][];
                 };
             };
         };

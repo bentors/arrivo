@@ -5,6 +5,7 @@ import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { HomeRedirect } from "./pages/HomeRedirect";
 import { AcceptInvitePage } from "./pages/AcceptInvitePage";
 import { ApiKeysPage } from "./pages/ApiKeysPage";
+import { RejectedEventsPage } from "./pages/RejectedEventsPage";
 import { InvitesPage } from "./pages/InvitesPage";
 import { StoresPage } from "./pages/StoresPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -23,6 +24,7 @@ export default function App() {
           <Route index element={<Navigate to="stores" replace />} />
           <Route path="stores" element={<StoresPage />} />
           <Route path="stores/:storeId/api-keys" element={<ApiKeysPage />} />
+          <Route path="stores/:storeId/rejected-events" element={<RejectedEventsPage />} />
           <Route path="invites" element={<InvitesPage />} />
         </Route>
       </Route>

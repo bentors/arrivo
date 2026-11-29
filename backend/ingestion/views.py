@@ -1,9 +1,10 @@
 from typing import Any, cast
 
 from django.db import transaction
+from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema
-from rest_framework import status
-from rest_framework.exceptions import ParseError, UnsupportedMediaType
+from rest_framework import generics, status
+from rest_framework.exceptions import NotFound, ParseError, UnsupportedMediaType
 from rest_framework.parsers import JSONParser
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
@@ -13,10 +14,16 @@ from rest_framework.views import APIView
 from ingestion.auth import EventThrottle, SignatureAuthentication
 from ingestion.models import InboundEvent, Source
 from ingestion.models import Status as EventStatus
-from ingestion.serializers import EventSerializer, ReceiptSerializer, error_codes
+from ingestion.serializers import (
+    EventSerializer,
+    ReceiptSerializer,
+    RejectedEventSerializer,
+    error_codes,
+)
 from ingestion.tasks import process_inbound_event
-from stores.models import ApiKey
+from stores.models import ApiKey, Store
 from tenancy.context import tenant_context
+from tenancy.views import OrgScopedMixin
 
 MAX_EVENT_ID = 100
 
@@ -104,3 +111,20 @@ class EventReceiveView(APIView):
         else:
             code = status.HTTP_202_ACCEPTED if valid else status.HTTP_400_BAD_REQUEST
         return Response(ReceiptSerializer(event).data, status=code)
+
+
+class RejectedEventListView(OrgScopedMixin, generics.ListAPIView[InboundEvent]):
+    """The latest rejected events of a store, newest first."""
+
+    serializer_class = RejectedEventSerializer
+    pagination_class = None
+
+    def get_queryset(self) -> QuerySet[InboundEvent]:
+        if getattr(self, "swagger_fake_view", False):
+            return QuerySet(model=InboundEvent).none()  # schema generation has no tenant context
+        if not Store.objects.filter(pk=self.kwargs["store_id"]).exists():
+            raise NotFound
+        # ponytail: fixed cap, paginate when the orders list brings pagination in phase 4
+        return InboundEvent.objects.filter(
+            store_id=self.kwargs["store_id"], status=EventStatus.REJECTED
+        ).order_by("-received_at", "-id")[:100]
