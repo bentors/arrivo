@@ -30,6 +30,8 @@ INSTALLED_APPS = [
     "accounts",
     "tenancy",
     "stores",
+    "ingestion",
+    "orders",
     "rest_framework",
     "drf_spectacular",
 ]
