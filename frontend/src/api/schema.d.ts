@@ -235,6 +235,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["v1_events_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -269,6 +285,14 @@ export interface components {
         };
         Detail: {
             detail: string;
+        };
+        /** @description Allowlist of stored fields: anything else in the body is dropped. */
+        Event: {
+            event_id: string;
+            type: components["schemas"]["TypeEnum"];
+            /** Format: date-time */
+            occurred_at: string;
+            order: components["schemas"]["Order"];
         };
         Health: {
             status: components["schemas"]["HealthStateEnum"];
@@ -318,6 +342,12 @@ export interface components {
             organization: components["schemas"]["OrganizationRef"];
             role: components["schemas"]["RoleEnum"];
         };
+        Order: {
+            external_id: string;
+            /** Format: date-time */
+            placed_at: string;
+            tracking_code?: string | null;
+        };
         OrganizationRef: {
             /** Format: uuid */
             readonly id: string;
@@ -340,6 +370,18 @@ export interface components {
             /** Format: date-time */
             readonly created_at?: string;
         };
+        Receipt: {
+            id: number;
+            status: components["schemas"]["ReceiptStatusEnum"];
+            error: string | null;
+        };
+        /**
+         * @description * `pending` - Pending
+         *     * `processed` - Processed
+         *     * `rejected` - Rejected
+         * @enum {string}
+         */
+        ReceiptStatusEnum: "pending" | "processed" | "rejected";
         /**
          * @description * `owner` - Owner
          *     * `member` - Member
@@ -355,6 +397,15 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
+        /**
+         * @description * `order.created` - Created
+         *     * `order.paid` - Paid
+         *     * `order.shipped` - Shipped
+         *     * `order.delivered` - Delivered
+         *     * `order.canceled` - Canceled
+         * @enum {string}
+         */
+        TypeEnum: "order.created" | "order.paid" | "order.shipped" | "order.delivered" | "order.canceled";
     };
     responses: never;
     parameters: never;
@@ -853,6 +904,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiKey"];
+                };
+            };
+        };
+    };
+    v1_events_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Event"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
                 };
             };
         };

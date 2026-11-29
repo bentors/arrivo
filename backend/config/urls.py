@@ -12,6 +12,7 @@ urlpatterns = [
     path("api/invites/accept/", views.InviteAcceptView.as_view()),
     path("api/orgs/<uuid:org_id>/invites/", include("accounts.org_urls")),
     path("api/orgs/<uuid:org_id>/", include("stores.urls")),
+    path("api/v1/", include("ingestion.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
 ]
 

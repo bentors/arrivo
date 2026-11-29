@@ -218,11 +218,11 @@ context by design; it holds no business data.
 One pipeline for every source:
 
 ```
-receive → verify → store raw InboundEvent → 202 → (Celery) normalize → apply to Order → recompute StageClocks
+receive → verify → validate/sanitize → store InboundEvent → 202 | 400 → (Celery) normalize → apply to Order → recompute StageClocks
 ```
 
 The HTTP handler does as little as possible: authenticate, check the
-signature, save the raw event and return. Everything else runs in Celery, so
+signature, validate and sanitize the body, save the event and return. Everything else runs in Celery, so
 a slow database or a bug in normalization never makes a sender retry storm.
 
 ### Generic signed API
@@ -241,7 +241,16 @@ Rules:
 - Reject if the timestamp is more than 5 minutes from server time.
 - Compare signatures in constant time.
 - Duplicate `event_id` for the same store: return `200` with the original
-  result, do not process again.
+  receipt (whatever its status), do not process again.
+- Validation happens at receive time, not in Celery: the raw body is not
+  stored, so the serializer that sanitizes it is also the validator. A new
+  valid event is stored `pending` and answered `202`. A new invalid event
+  with a usable `event_id` is stored `rejected` with its error codes (never
+  the input values) and answered `400`. A missing or unusable `event_id` or
+  a non-JSON body is answered `400` and nothing is stored. Auth failures
+  are `401` and nothing is stored. Celery only processes valid events.
+  Receipt body: `{"id", "status", "error"}`. The sender-facing contract is
+  in `docs/ingestion.md`.
 - Only known, allowlisted fields are stored. The raw body is never
   persisted, so customer names, emails or addresses a sender includes by
   mistake never reach the database or the logs. Provider adapters apply the
