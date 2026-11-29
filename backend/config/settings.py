@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "stores",
     "ingestion",
     "orders",
+    "sla",
     "rest_framework",
     "drf_spectacular",
 ]
