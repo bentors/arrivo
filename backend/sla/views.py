@@ -1,26 +1,31 @@
 from typing import Any
 
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
-from rest_framework.exceptions import NotFound
+from rest_framework import status
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from sla.models import SlaPolicy, SlaStage
-from sla.serializers import SlaPolicySerializer
-from sla.services import get_targets
+from sla.models import SlaPolicy, SlaStage, StoreDayOff
+from sla.serializers import SlaPolicySerializer, StoreDayOffSerializer
+from sla.services import get_targets, recompute_open_deadlines
 from stores.models import Store
 from tenancy.views import OrgScopedMixin
 
 
-class SlaPolicyView(OrgScopedMixin, APIView):
-    """Read and replace the SLA targets (business days per stage) of a store."""
-
-    def _store(self) -> Store:
-        store: Store | None = Store.objects.filter(pk=self.kwargs["store_id"]).first()
+class _StoreScopedView(OrgScopedMixin, APIView):
+    def _store(self, *, lock: bool = False) -> Store:
+        qs = Store.objects.select_for_update() if lock else Store.objects.all()
+        store: Store | None = qs.filter(pk=self.kwargs["store_id"]).first()
         if store is None:
             raise NotFound
         return store
+
+
+class SlaPolicyView(_StoreScopedView):
+    """Read and replace the SLA targets (business days per stage) of a store."""
 
     @staticmethod
     def _body(store: Store) -> dict[str, int]:
@@ -43,3 +48,38 @@ class SlaPolicyView(OrgScopedMixin, APIView):
                 defaults={"organization_id": self.org_id, "target_business_days": days},
             )
         return Response(self._body(store))
+
+
+class DayOffListView(_StoreScopedView):
+    """List and add the days a store is closed; open deadlines move accordingly."""
+
+    @extend_schema(responses=StoreDayOffSerializer(many=True))
+    def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        days = StoreDayOff.objects.filter(store=self._store()).order_by("day")
+        return Response(StoreDayOffSerializer(days, many=True).data)
+
+    @extend_schema(request=StoreDayOffSerializer, responses={201: StoreDayOffSerializer})
+    def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        # lock the store first: serializes day-off writes so each recompute sees the other's
+        # change (order store -> clocks; ingestion takes order -> clocks, so no cycle)
+        store = self._store(lock=True)
+        data = StoreDayOffSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        if StoreDayOff.objects.filter(store=store, day=data.validated_data["day"]).exists():
+            raise ValidationError({"day": ["duplicate"]})
+        day = data.save(organization_id=self.org_id, store=store)
+        recompute_open_deadlines(store, timezone.now())
+        return Response(StoreDayOffSerializer(day).data, status=status.HTTP_201_CREATED)
+
+
+class DayOffDetailView(_StoreScopedView):
+    @extend_schema(responses={204: None})
+    def delete(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        # lock the store first: serializes day-off writes so each recompute sees the other's
+        # change (order store -> clocks; ingestion takes order -> clocks, so no cycle)
+        store = self._store(lock=True)
+        deleted, _ = StoreDayOff.objects.filter(store=store, pk=kwargs["pk"]).delete()
+        if not deleted:
+            raise NotFound
+        recompute_open_deadlines(store, timezone.now())
+        return Response(status=status.HTTP_204_NO_CONTENT)

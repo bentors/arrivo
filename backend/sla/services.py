@@ -8,6 +8,7 @@ from django.utils import timezone
 from orders.models import EventType, Order
 from sla.calendar import clock_status, compute_due_at
 from sla.models import ClockStatus, SlaPolicy, SlaStage, StageClock, StoreDayOff
+from stores.models import Store
 
 DEFAULT_TARGETS: dict[SlaStage, int] = {SlaStage.HANDLING: 2, SlaStage.TRANSIT: 7}
 
@@ -38,7 +39,14 @@ def recompute_clocks(order: Order, now: datetime | None = None) -> None:
         order.events.values("type").annotate(at=Min("occurred_at")).values_list("type", "at")
     )
     canceled = EventType.CANCELED in first
-    existing = {c.stage: c for c in StageClock.objects.filter(order=order)}
+    # lock first: a concurrent days-off recompute must finish before we read days off
+    # ponytail: a clock created here while a day-off change is in flight may get the old due_at
+    # (narrow window; an open clock's due_at is recomputed on its next event). Upgrade: store-level
+    # advisory lock, shared by ingestion and exclusive in the day-off views
+    existing = {
+        c.stage: c
+        for c in StageClock.objects.select_for_update().filter(order=order).order_by("pk")
+    }
     targets: dict[SlaStage, int] | None = None
     tz = ZoneInfo(order.store.timezone)
 
@@ -80,6 +88,37 @@ def recompute_clocks(order: Order, now: datetime | None = None) -> None:
             now=now,
         )
         clock.save()
+
+
+def recompute_open_deadlines(store: Store, now: datetime) -> int:
+    """Re-derive due_at and status of the store's open clocks after a days-off change."""
+    tz = ZoneInfo(store.timezone)
+    changed = []
+    days_off = set(StoreDayOff.objects.filter(store=store).values_list("day", flat=True))
+    # wait on locks (no skip_locked): the new deadline must reach every open clock
+    # of=("self",): lock only clock rows, not the joined orders (ingestion locks order, then clocks)
+    for clock in (
+        StageClock.objects.select_for_update(of=("self",))
+        .filter(order__store=store, finished_at__isnull=True)
+        .exclude(status=ClockStatus.CANCELED)
+        .order_by("pk")
+    ):
+        clock.due_at = compute_due_at(
+            clock.started_at,
+            clock.target_business_days,
+            tz,
+            days_off,
+        )
+        clock.status = clock_status(
+            started_at=clock.started_at,
+            due_at=clock.due_at,
+            finished_at=None,
+            canceled=False,
+            now=now,
+        )
+        changed.append(clock)
+    StageClock.objects.bulk_update(changed, ["due_at", "status"])
+    return len(changed)
 
 
 def update_open_statuses(now: datetime) -> int:

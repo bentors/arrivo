@@ -235,6 +235,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{org_id}/stores/{store_id}/days-off/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List and add the days a store is closed; open deadlines move accordingly. */
+        get: operations["orgs_stores_days_off_list"];
+        put?: never;
+        /** @description List and add the days a store is closed; open deadlines move accordingly. */
+        post: operations["orgs_stores_days_off_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orgs/{org_id}/stores/{store_id}/days-off/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["orgs_stores_days_off_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orgs/{org_id}/stores/{store_id}/rejected-events/": {
         parameters: {
             query?: never;
@@ -443,6 +477,13 @@ export interface components {
             timezone?: string;
             /** Format: date-time */
             readonly created_at: string;
+        };
+        StoreDayOff: {
+            readonly id: number;
+            /** Format: date */
+            day: string;
+            /** @default  */
+            reason: string;
         };
         /**
          * @description * `order.created` - Created
@@ -952,6 +993,78 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiKey"];
                 };
+            };
+        };
+    };
+    orgs_stores_days_off_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreDayOff"][];
+                };
+            };
+        };
+    };
+    orgs_stores_days_off_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreDayOff"];
+                "application/x-www-form-urlencoded": components["schemas"]["StoreDayOff"];
+                "multipart/form-data": components["schemas"]["StoreDayOff"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreDayOff"];
+                };
+            };
+        };
+    };
+    orgs_stores_days_off_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                org_id: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -301,8 +301,9 @@ after normalization knows where an event came from.
   Tuesday 23:59:59.
 - When a stage starts, Arrivo creates a `StageClock`, copies the policy
   target onto it and computes `due_at`. Changing a policy applies only to
-  stages that start afterwards. If a late event corrects `started_at`,
-  `due_at` is recomputed with the target stored on the clock.
+  clocks created afterwards (when the stage's start event is processed). If a late event corrects `started_at`,
+  `due_at` is recomputed with the target stored on the clock. Changing the
+  store timezone recomputes the open deadlines.
 - **Clocks are derived from the timeline.** After every processed event the
   order's clocks are recomputed from its events, so a late or out of order
   event corrects them. Handling runs from `order.paid` to `order.shipped`;
@@ -314,7 +315,8 @@ after normalization knows where an event came from.
 - **When `due_at` changes.** It is recomputed while the clock is open, or when
   `started_at` changes, always using the target stored on the clock. A
   finished clock keeps its `due_at`. Changing the policy changes no existing
-  clock.
+  clock. Adding or removing a day off recomputes `due_at` and status of
+  the store's open clocks, never finished ones.
 - **Earliest event per type counts.** The start is the earliest start event
   and the finish is the earliest finish event. A finish earlier than its start
   is clamped to the start, so the clock has zero duration and is `met`, and
