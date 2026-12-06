@@ -321,6 +321,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{org_id}/stores/{store_id}/overview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Late and at-risk counts, weekly SLA results, stage averages and rejected events. */
+        get: operations["orgs_stores_overview_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orgs/{org_id}/stores/{store_id}/rejected-events/": {
         parameters: {
             query?: never;
@@ -524,6 +541,13 @@ export interface components {
             readonly id: string;
             name: string;
         };
+        Overview: {
+            late: number;
+            at_risk: number;
+            weekly: components["schemas"]["WeeklyBucket"][];
+            stage_avg_seconds: components["schemas"]["StageAverage"];
+            rejected_last_7d: number;
+        };
         PaginatedOrderListList: {
             /** @example 123 */
             count: number;
@@ -602,6 +626,12 @@ export interface components {
             handling: number;
             transit: number;
         };
+        StageAverage: {
+            /** Format: double */
+            handling: number | null;
+            /** Format: double */
+            transit: number | null;
+        };
         StageClock: {
             readonly stage: components["schemas"]["StageEnum"];
             readonly target_business_days: number;
@@ -643,6 +673,12 @@ export interface components {
          * @enum {string}
          */
         TypeEnum: "order.created" | "order.paid" | "order.shipped" | "order.delivered" | "order.canceled";
+        WeeklyBucket: {
+            /** Format: date */
+            week_start: string;
+            met: number;
+            missed: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -1330,6 +1366,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderDetail"];
+                };
+            };
+        };
+    };
+    orgs_stores_overview_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
                 };
             };
         };

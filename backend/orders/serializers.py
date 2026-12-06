@@ -50,3 +50,22 @@ class OrderDetailSerializer(serializers.ModelSerializer[Order]):
             "clocks",
         ]
         read_only_fields = fields
+
+
+class WeeklyBucketSerializer(serializers.Serializer[dict[str, object]]):
+    week_start = serializers.DateField()
+    met = serializers.IntegerField()
+    missed = serializers.IntegerField()
+
+
+class StageAverageSerializer(serializers.Serializer[dict[str, object]]):
+    handling = serializers.FloatField(allow_null=True)
+    transit = serializers.FloatField(allow_null=True)
+
+
+class OverviewSerializer(serializers.Serializer[dict[str, object]]):
+    late = serializers.IntegerField()
+    at_risk = serializers.IntegerField()
+    weekly = WeeklyBucketSerializer(many=True)
+    stage_avg_seconds = StageAverageSerializer()
+    rejected_last_7d = serializers.IntegerField()

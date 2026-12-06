@@ -1,4 +1,5 @@
 from datetime import datetime, time, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from django.db.models import (
@@ -12,13 +13,23 @@ from django.db.models import (
     Value,
     When,
 )
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics
 from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from config.pagination import StandardPagination
+from orders.metrics import store_overview
 from orders.models import Order, OrderEvent
-from orders.serializers import OrderDetailSerializer, OrderFilterSerializer, OrderListSerializer
+from orders.serializers import (
+    OrderDetailSerializer,
+    OrderFilterSerializer,
+    OrderListSerializer,
+    OverviewSerializer,
+)
 from sla.models import StageClock
 from stores.models import Store
 from tenancy.views import OrgScopedMixin
@@ -89,3 +100,14 @@ class OrderDetailView(OrgScopedMixin, generics.RetrieveAPIView[Order]):
             Prefetch("events", OrderEvent.objects.order_by("occurred_at", "id")),
             Prefetch("clocks", StageClock.objects.order_by("started_at")),
         )
+
+
+class StoreOverviewView(OrgScopedMixin, APIView):
+    """Late and at-risk counts, weekly SLA results, stage averages and rejected events."""
+
+    @extend_schema(responses=OverviewSerializer)
+    def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        store = Store.objects.filter(pk=self.kwargs["store_id"]).first()
+        if store is None:
+            raise NotFound
+        return Response(OverviewSerializer(store_overview(store, timezone.now())).data)
