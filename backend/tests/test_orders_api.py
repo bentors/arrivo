@@ -189,3 +189,69 @@ def test_only_this_store(world):
     make_order(other_store, "elsewhere")
     make_order(world["store"], "here")
     assert [o["external_id"] for o in get(world).json()["results"]] == ["here"]
+
+
+def detail(
+    world: dict[str, Any],
+    order: Order,
+    store: Store | None = None,
+    who: str = "owner",
+    org: Any = None,
+) -> Any:
+    s = store or world["store"]
+    org = org or world["org"]
+    return client_for(world[who]).get(f"/api/orgs/{org.id}/stores/{s.id}/orders/{order.id}/")
+
+
+def test_order_detail_timeline(world):
+    order = make_order(world["store"], "d1", clocks=(("handling", ClockStatus.MET, True),))
+    with tenant_context(order.organization_id):
+        for t, h in (("order.paid", 5), ("order.created", 1)):
+            order.events.create(
+                organization_id=order.organization_id,
+                type=t,
+                occurred_at=T0 + timedelta(hours=h),
+            )
+    r = detail(world, order)
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body) == {
+        "id",
+        "external_id",
+        "placed_at",
+        "current_stage",
+        "tracking_code",
+        "events",
+        "clocks",
+    }
+    assert [e["type"] for e in body["events"]] == ["order.created", "order.paid"]
+    assert set(body["events"][0]) == {"type", "occurred_at"}
+    assert len(body["clocks"]) == 1
+    c = body["clocks"][0]
+    assert set(c) == {
+        "stage",
+        "target_business_days",
+        "started_at",
+        "due_at",
+        "finished_at",
+        "status",
+    }
+    assert (c["stage"], c["target_business_days"], c["status"]) == ("handling", 2, "met")
+    assert "payload" not in r.content.decode()
+    assert "inbound_event" not in r.content.decode()
+
+
+def test_order_of_other_store_404(world):
+    order_b = make_order(make_store(world["org"], "Outra"), "x")
+    assert detail(world, order_b).status_code == 404
+
+
+def test_order_other_org_404(world):
+    store_b = make_store(world["org_b"], "B")
+    order_b = make_order(store_b, "x")
+    assert detail(world, order_b, store=store_b).status_code == 404
+    assert detail(world, order_b, store=store_b, org=world["org_b"]).status_code == 404
+
+
+def test_viewer_can_read_detail(world):
+    assert detail(world, make_order(world["store"], "v"), who="viewer").status_code == 200

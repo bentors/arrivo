@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
-from orders.models import Order, Stage
-from sla.models import ClockStatus
+from orders.models import Order, OrderEvent, Stage
+from sla.models import ClockStatus, StageClock
 
 
 class OrderFilterSerializer(serializers.Serializer[dict[str, object]]):
@@ -17,4 +17,36 @@ class OrderListSerializer(serializers.ModelSerializer[Order]):
     class Meta:
         model = Order
         fields = ["id", "external_id", "placed_at", "current_stage", "sla_status", "tracking_code"]
+        read_only_fields = fields
+
+
+class OrderEventSerializer(serializers.ModelSerializer[OrderEvent]):
+    class Meta:
+        model = OrderEvent
+        fields = ["type", "occurred_at"]
+        read_only_fields = fields
+
+
+class StageClockSerializer(serializers.ModelSerializer[StageClock]):
+    class Meta:
+        model = StageClock
+        fields = ["stage", "target_business_days", "started_at", "due_at", "finished_at", "status"]
+        read_only_fields = fields
+
+
+class OrderDetailSerializer(serializers.ModelSerializer[Order]):
+    events = OrderEventSerializer(many=True, read_only=True)
+    clocks = StageClockSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Order
+        fields = [
+            "id",
+            "external_id",
+            "placed_at",
+            "current_stage",
+            "tracking_code",
+            "events",
+            "clocks",
+        ]
         read_only_fields = fields

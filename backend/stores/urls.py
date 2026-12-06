@@ -3,7 +3,7 @@ from rest_framework.routers import SimpleRouter
 
 from alerts.views import AlertSettingView
 from ingestion.views import RejectedEventListView
-from orders.views import OrderListView
+from orders.views import OrderDetailView, OrderListView
 from sla.views import DayOffDetailView, DayOffListView, SlaPolicyView
 from stores.views import ApiKeyViewSet, StoreViewSet
 
@@ -26,6 +26,11 @@ urlpatterns = [
         name="rejected-event-list",
     ),
     path("stores/<uuid:store_id>/orders/", OrderListView.as_view(), name="order-list"),
+    path(
+        "stores/<uuid:store_id>/orders/<int:pk>/",
+        OrderDetailView.as_view(),
+        name="order-detail",
+    ),
     path(
         "stores/<uuid:store_id>/sla-policy/",
         SlaPolicyView.as_view(),

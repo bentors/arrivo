@@ -147,5 +147,8 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "Arrivo API",
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
-    "ENUM_NAME_OVERRIDES": {"HealthStateEnum": "config.health.STATES"},
+    "ENUM_NAME_OVERRIDES": {
+        "HealthStateEnum": "config.health.STATES",
+        "ClockStatusEnum": "sla.models.ClockStatus",
+    },
 }

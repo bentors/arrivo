@@ -759,6 +759,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedOrderListList'
           description: ''
+  /api/orgs/{org_id}/stores/{store_id}/orders/{id}/:
+    get:
+      operationId: orgs_stores_orders_retrieve
+      description: One order with its timeline events and stage clocks.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+          description: ''
   /api/orgs/{org_id}/stores/{store_id}/rejected-events/:
     get:
       operationId: orgs_stores_rejected_events_list
@@ -989,6 +1022,22 @@ components:
       - last_used_at
       - revoked_at
       - secret
+    ClockStatusEnum:
+      enum:
+      - on_track
+      - at_risk
+      - breached
+      - met
+      - missed
+      - canceled
+      type: string
+      description: |-
+        * `on_track` - On Track
+        * `at_risk` - At Risk
+        * `breached` - Breached
+        * `met` - Met
+        * `missed` - Missed
+        * `canceled` - Canceled
     CurrentStageEnum:
       enum:
       - placed
@@ -1158,6 +1207,59 @@ components:
       required:
       - external_id
       - placed_at
+    OrderDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        external_id:
+          type: string
+          readOnly: true
+        placed_at:
+          type: string
+          format: date-time
+          readOnly: true
+        current_stage:
+          allOf:
+          - $ref: '#/components/schemas/CurrentStageEnum'
+          readOnly: true
+        tracking_code:
+          type: string
+          readOnly: true
+          nullable: true
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderEvent'
+          readOnly: true
+        clocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageClock'
+          readOnly: true
+      required:
+      - clocks
+      - current_stage
+      - events
+      - external_id
+      - id
+      - placed_at
+      - tracking_code
+    OrderEvent:
+      type: object
+      properties:
+        type:
+          allOf:
+          - $ref: '#/components/schemas/TypeEnum'
+          readOnly: true
+        occurred_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - occurred_at
+      - type
     OrderList:
       type: object
       properties:
@@ -1178,7 +1280,7 @@ components:
         sla_status:
           nullable: true
           oneOf:
-          - $ref: '#/components/schemas/SlaStatusEnum'
+          - $ref: '#/components/schemas/ClockStatusEnum'
           - $ref: '#/components/schemas/NullEnum'
         tracking_code:
           type: string
@@ -1362,22 +1464,48 @@ components:
       required:
       - handling
       - transit
-    SlaStatusEnum:
+    StageClock:
+      type: object
+      properties:
+        stage:
+          allOf:
+          - $ref: '#/components/schemas/StageEnum'
+          readOnly: true
+        target_business_days:
+          type: integer
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        due_at:
+          type: string
+          format: date-time
+          readOnly: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ClockStatusEnum'
+          readOnly: true
+      required:
+      - due_at
+      - finished_at
+      - stage
+      - started_at
+      - status
+      - target_business_days
+    StageEnum:
       enum:
-      - on_track
-      - at_risk
-      - breached
-      - met
-      - missed
-      - canceled
+      - handling
+      - transit
       type: string
       description: |-
-        * `on_track` - On Track
-        * `at_risk` - At Risk
-        * `breached` - Breached
-        * `met` - Met
-        * `missed` - Missed
-        * `canceled` - Canceled
+        * `handling` - Handling
+        * `transit` - Transit
     Store:
       type: object
       properties:

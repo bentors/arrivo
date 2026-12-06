@@ -304,6 +304,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{org_id}/stores/{store_id}/orders/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One order with its timeline events and stage clocks. */
+        get: operations["orgs_stores_orders_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orgs/{org_id}/stores/{store_id}/rejected-events/": {
         parameters: {
             query?: never;
@@ -393,6 +410,16 @@ export interface components {
             readonly secret: string;
         };
         /**
+         * @description * `on_track` - On Track
+         *     * `at_risk` - At Risk
+         *     * `breached` - Breached
+         *     * `met` - Met
+         *     * `missed` - Missed
+         *     * `canceled` - Canceled
+         * @enum {string}
+         */
+        ClockStatusEnum: "on_track" | "at_risk" | "breached" | "met" | "missed" | "canceled";
+        /**
          * @description * `placed` - Placed
          *     * `paid` - Paid
          *     * `shipped` - Shipped
@@ -468,13 +495,28 @@ export interface components {
             placed_at: string;
             tracking_code?: string | null;
         };
+        OrderDetail: {
+            readonly id: number;
+            readonly external_id: string;
+            /** Format: date-time */
+            readonly placed_at: string;
+            readonly current_stage: components["schemas"]["CurrentStageEnum"];
+            readonly tracking_code: string | null;
+            readonly events: components["schemas"]["OrderEvent"][];
+            readonly clocks: components["schemas"]["StageClock"][];
+        };
+        OrderEvent: {
+            readonly type: components["schemas"]["TypeEnum"];
+            /** Format: date-time */
+            readonly occurred_at: string;
+        };
         OrderList: {
             readonly id: number;
             readonly external_id: string;
             /** Format: date-time */
             readonly placed_at: string;
             readonly current_stage: components["schemas"]["CurrentStageEnum"];
-            sla_status: (components["schemas"]["SlaStatusEnum"] | components["schemas"]["NullEnum"]) | null;
+            sla_status: (components["schemas"]["ClockStatusEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly tracking_code: string | null;
         };
         OrganizationRef: {
@@ -560,16 +602,23 @@ export interface components {
             handling: number;
             transit: number;
         };
+        StageClock: {
+            readonly stage: components["schemas"]["StageEnum"];
+            readonly target_business_days: number;
+            /** Format: date-time */
+            readonly started_at: string;
+            /** Format: date-time */
+            readonly due_at: string;
+            /** Format: date-time */
+            readonly finished_at: string | null;
+            readonly status: components["schemas"]["ClockStatusEnum"];
+        };
         /**
-         * @description * `on_track` - On Track
-         *     * `at_risk` - At Risk
-         *     * `breached` - Breached
-         *     * `met` - Met
-         *     * `missed` - Missed
-         *     * `canceled` - Canceled
+         * @description * `handling` - Handling
+         *     * `transit` - Transit
          * @enum {string}
          */
-        SlaStatusEnum: "on_track" | "at_risk" | "breached" | "met" | "missed" | "canceled";
+        StageEnum: "handling" | "transit";
         Store: {
             /** Format: uuid */
             readonly id: string;
@@ -1258,6 +1307,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedOrderListList"];
+                };
+            };
+        };
+    };
+    orgs_stores_orders_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                org_id: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDetail"];
                 };
             };
         };

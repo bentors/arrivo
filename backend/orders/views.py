@@ -1,14 +1,24 @@
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from django.db.models import BooleanField, Case, OuterRef, Q, QuerySet, Subquery, Value, When
+from django.db.models import (
+    BooleanField,
+    Case,
+    OuterRef,
+    Prefetch,
+    Q,
+    QuerySet,
+    Subquery,
+    Value,
+    When,
+)
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics
 from rest_framework.exceptions import NotFound, ValidationError
 
 from config.pagination import StandardPagination
-from orders.models import Order
-from orders.serializers import OrderFilterSerializer, OrderListSerializer
+from orders.models import Order, OrderEvent
+from orders.serializers import OrderDetailSerializer, OrderFilterSerializer, OrderListSerializer
 from sla.models import StageClock
 from stores.models import Store
 from tenancy.views import OrgScopedMixin
@@ -65,3 +75,17 @@ class OrderListView(OrgScopedMixin, generics.ListAPIView[Order]):
                 raise ValidationError({"placed_to": ["out of range"]}) from None
             qs = qs.filter(placed_at__lt=end)
         return qs.order_by("-placed_at", "-id")
+
+
+class OrderDetailView(OrgScopedMixin, generics.RetrieveAPIView[Order]):
+    """One order with its timeline events and stage clocks."""
+
+    serializer_class = OrderDetailSerializer
+
+    def get_queryset(self) -> QuerySet[Order]:
+        if getattr(self, "swagger_fake_view", False):
+            return QuerySet(model=Order).none()  # schema generation has no tenant context
+        return Order.objects.filter(store_id=self.kwargs["store_id"]).prefetch_related(
+            Prefetch("events", OrderEvent.objects.order_by("occurred_at", "id")),
+            Prefetch("clocks", StageClock.objects.order_by("started_at")),
+        )
