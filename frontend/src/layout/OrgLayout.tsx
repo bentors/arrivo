@@ -57,7 +57,7 @@ export function OrgLayout() {
             Loja
             <select
               value={storeId ?? ""}
-              onChange={(e) => navigate(`/o/${orgId}/stores/${e.target.value}/api-keys`)}
+              onChange={(e) => navigate(`/o/${orgId}/stores/${e.target.value}`)}
               className={selectClass}
             >
               <option value="" disabled>
@@ -73,6 +73,9 @@ export function OrgLayout() {
         </div>
         {storeId && (
           <nav aria-label="Loja" className="flex flex-col gap-0.5 text-[15px]">
+            <NavLink to={store} end className={navClass}>
+              Visão geral
+            </NavLink>
             <NavLink to={`${store}/orders`} className={navClass}>
               Pedidos
             </NavLink>

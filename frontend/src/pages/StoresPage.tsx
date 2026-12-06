@@ -57,7 +57,9 @@ export function StoresPage() {
         {stores.data?.map((s) => (
           <li key={s.id} className="flex items-center justify-between px-4 py-3 text-sm">
             <span>
-              <span className="font-medium text-ink">{s.name}</span>{" "}
+              <Link to={`/o/${orgId}/stores/${s.id}`} className="font-medium text-ink hover:underline">
+                {s.name}
+              </Link>{" "}
               <span className="text-muted">{s.timezone}</span>
             </span>
             <span className="flex gap-4">
