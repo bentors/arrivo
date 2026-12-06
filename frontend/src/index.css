@@ -1,1 +1,42 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ground: #f2f4f3;
+  --color-ink: #16202a;
+  --color-ink-soft: #3a4651;
+  --color-muted: #4f5b66;
+  --color-line: #d5dbdf;
+  --color-line-strong: #b9c2c9;
+  --color-accent: #1f5fa8;
+  --color-accent-strong: #16477f;
+  --color-danger: #a3231a;
+  --color-ok: #2f6b45;
+  --color-warn: #8a5300;
+  --color-warn-soft: #fcefd6;
+  --color-warn-line: #e8c27a;
+
+  /* SLA status: text color, then its tinted background */
+  --color-on-track: #1f5fa8;
+  --color-on-track-soft: #e5eef8;
+  --color-at-risk: #8a5300;
+  --color-at-risk-soft: #fcefd6;
+  --color-breached: #a3231a;
+  --color-breached-soft: #fbe6e3;
+  --color-met: #2f6b45;
+  --color-met-soft: #e3f1e8;
+  --color-missed: #5a2a4f;
+  --color-missed-soft: #f1e4ee;
+  --color-canceled: #4f5b66;
+  --color-canceled-soft: #e8ecee;
+}
+
+@layer base {
+  body {
+    @apply bg-ground text-ink antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}

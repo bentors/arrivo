@@ -17,12 +17,12 @@ export function ForgotPasswordPage() {
   return (
     <AuthCard title="Recuperar senha">
       {sent ? (
-        <p className="text-sm text-neutral-700">
+        <p className="text-sm text-ink-soft">
           Se o e-mail estiver cadastrado, enviaremos um link.
         </p>
       ) : (
         <form onSubmit={onSubmit} className="space-y-4">
-          <label className="block text-sm font-medium text-neutral-700">
+          <label className="block text-sm font-medium text-ink-soft">
             E-mail
             <input name="email" type="email" autoComplete="email" required className={inputClass} />
           </label>

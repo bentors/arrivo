@@ -108,23 +108,23 @@ export function SlaSettingsPage() {
 
   return (
     <section className="space-y-8">
-      <h1 className="text-xl font-semibold text-neutral-900">Prazos</h1>
-      {(policy.isPending || days.isPending) && <p className="text-sm text-neutral-500">Carregando…</p>}
+      <h1 className="text-3xl font-bold font-stretch-semi-expanded tracking-tight text-ink">Prazos</h1>
+      {(policy.isPending || days.isPending) && <p className="text-sm text-muted">Carregando…</p>}
       {(policy.isError || days.isError) && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           Não foi possível carregar os prazos.
         </p>
       )}
 
       {policy.data && (
         <div className="space-y-3">
-          <h2 className="text-lg font-medium text-neutral-900">Prazos por etapa</h2>
+          <h2 className="text-xl font-bold font-stretch-semi-expanded text-ink">Prazos por etapa</h2>
           <form
             key={`${policy.data.handling}-${policy.data.transit}`}
             onSubmit={onSave}
             className="flex flex-wrap items-end gap-3"
           >
-            <label className="text-sm font-medium text-neutral-700">
+            <label className="text-sm font-medium text-ink-soft">
               Preparação (dias úteis)
               <input
                 name="handling"
@@ -137,7 +137,7 @@ export function SlaSettingsPage() {
                 className={inputClass}
               />
             </label>
-            <label className="text-sm font-medium text-neutral-700">
+            <label className="text-sm font-medium text-ink-soft">
               Transporte (dias úteis)
               <input
                 name="transit"
@@ -157,9 +157,9 @@ export function SlaSettingsPage() {
             )}
             {policyMsg &&
               (policyMsg.ok ? (
-                <p role="status" className="w-full text-sm text-green-700">{policyMsg.text}</p>
+                <p role="status" className="w-full text-sm text-ok">{policyMsg.text}</p>
               ) : (
-                <p role="alert" className="w-full text-sm text-red-600">
+                <p role="alert" className="w-full text-sm text-danger">
                   {policyMsg.text}
                 </p>
               ))}
@@ -169,16 +169,16 @@ export function SlaSettingsPage() {
 
       {days.data && (
         <div className="space-y-3">
-          <h2 className="text-lg font-medium text-neutral-900">Dias sem expediente</h2>
+          <h2 className="text-xl font-bold font-stretch-semi-expanded text-ink">Dias sem expediente</h2>
           {days.data.length === 0 && (
-            <p className="text-sm text-neutral-600">Nenhum dia cadastrado.</p>
+            <p className="text-sm text-muted">Nenhum dia cadastrado.</p>
           )}
-          <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200 bg-white">
+          <ul className="divide-y divide-line rounded-lg border border-line bg-white">
             {days.data.map((d) => (
               <li key={d.id} className="flex items-center justify-between px-4 py-3 text-sm">
                 <span>
-                  <span className="font-medium text-neutral-900">{formatDay(d.day)}</span>{" "}
-                  <span className="text-neutral-500">{d.reason}</span>
+                  <span className="font-medium text-ink">{formatDay(d.day)}</span>{" "}
+                  <span className="text-muted">{d.reason}</span>
                 </span>
                 {canWrite && (
                   <button
@@ -195,11 +195,11 @@ export function SlaSettingsPage() {
           </ul>
           {canWrite && (
             <form onSubmit={onAdd} className="flex flex-wrap items-end gap-3">
-              <label className="text-sm font-medium text-neutral-700">
+              <label className="text-sm font-medium text-ink-soft">
                 Data
                 <input name="day" type="date" required className={inputClass} />
               </label>
-              <label className="text-sm font-medium text-neutral-700">
+              <label className="text-sm font-medium text-ink-soft">
                 Motivo
                 <input name="reason" maxLength={120} className={inputClass} />
               </label>
@@ -209,7 +209,7 @@ export function SlaSettingsPage() {
             </form>
           )}
           {dayError && (
-            <p role="alert" className="text-sm text-red-600">
+            <p role="alert" className="text-sm text-danger">
               {dayError}
             </p>
           )}

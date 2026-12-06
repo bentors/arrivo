@@ -76,31 +76,31 @@ function StoreApiKeys() {
 
   return (
     <section className="space-y-6">
-      <h1 className="text-xl font-semibold text-neutral-900">Chaves de API</h1>
+      <h1 className="text-3xl font-bold font-stretch-semi-expanded tracking-tight text-ink">Chaves de API</h1>
       {secret && (
-        <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
-          <p className="font-medium text-amber-900">
+        <div className="space-y-2 rounded-lg border border-warn-line bg-warn-soft p-4 text-sm">
+          <p className="font-medium text-warn">
             Copie agora: este segredo não será exibido novamente.
           </p>
-          <code className="block break-all rounded bg-white p-2 text-neutral-900">{secret}</code>
+          <code className="block break-all rounded bg-white p-2 text-ink">{secret}</code>
           <button type="button" onClick={() => setSecret(null)} className={smallButtonClass}>
             Entendi
           </button>
         </div>
       )}
-      {keys.isPending && <p className="text-sm text-neutral-500">Carregando…</p>}
+      {keys.isPending && <p className="text-sm text-muted">Carregando…</p>}
       {keys.isError && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           Não foi possível carregar as chaves.
         </p>
       )}
-      <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200 bg-white">
+      <ul className="divide-y divide-line rounded-lg border border-line bg-white">
         {keys.data?.map((k) => (
           <li key={k.id} className="flex items-center justify-between px-4 py-3 text-sm">
             <span>
-              <span className="font-medium text-neutral-900">{k.label || "(sem rótulo)"}</span>{" "}
-              <span className="font-mono text-neutral-500">{k.key_id}</span>
-              <span className="block text-xs text-neutral-500">
+              <span className="font-medium text-ink">{k.label || "(sem rótulo)"}</span>{" "}
+              <span className="font-mono text-muted">{k.key_id}</span>
+              <span className="block text-xs text-muted">
                 {k.revoked_at
                   ? "Revogada"
                   : k.last_used_at
@@ -123,18 +123,18 @@ function StoreApiKeys() {
       </ul>
       {canWrite && (
         <form onSubmit={onCreate} className="flex flex-wrap items-end gap-3">
-          <label className="text-sm font-medium text-neutral-700">
+          <label className="text-sm font-medium text-ink-soft">
             Rótulo
             <input name="label" maxLength={80} className={inputClass} />
           </label>
           <button type="submit" disabled={full} className={smallButtonClass}>
             Criar chave
           </button>
-          {full && <p className="w-full text-sm text-neutral-600">{LIMIT_HINT}</p>}
+          {full && <p className="w-full text-sm text-muted">{LIMIT_HINT}</p>}
         </form>
       )}
       {error && !(error === LIMIT_HINT && full) && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}

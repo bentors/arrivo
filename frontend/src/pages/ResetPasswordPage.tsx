@@ -23,7 +23,7 @@ export function ResetPasswordPage() {
   return (
     <AuthCard title="Nova senha">
       {state === "done" ? (
-        <p className="text-sm text-neutral-700">
+        <p className="text-sm text-ink-soft">
           Senha alterada.{" "}
           <Link to="/login" className={linkClass}>
             Ir para o login
@@ -31,7 +31,7 @@ export function ResetPasswordPage() {
         </p>
       ) : (
         <form onSubmit={onSubmit} className="space-y-4">
-          <label className="block text-sm font-medium text-neutral-700">
+          <label className="block text-sm font-medium text-ink-soft">
             Nova senha
             <input
               name="password"
@@ -42,7 +42,7 @@ export function ResetPasswordPage() {
             />
           </label>
           {state === "error" && (
-            <p role="alert" className="text-sm text-red-600">
+            <p role="alert" className="text-sm text-danger">
               Link inválido ou expirado, ou senha fraca.
             </p>
           )}

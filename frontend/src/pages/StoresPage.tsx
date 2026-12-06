@@ -53,20 +53,20 @@ export function StoresPage() {
 
   return (
     <section className="space-y-6">
-      <h1 className="text-xl font-semibold text-neutral-900">Lojas</h1>
-      {stores.isPending && <p className="text-sm text-neutral-500">Carregando…</p>}
+      <h1 className="text-3xl font-bold font-stretch-semi-expanded tracking-tight text-ink">Lojas</h1>
+      {stores.isPending && <p className="text-sm text-muted">Carregando…</p>}
       {stores.isError && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           Não foi possível carregar as lojas.
         </p>
       )}
-      {stores.data?.length === 0 && <p className="text-sm text-neutral-600">Nenhuma loja ainda.</p>}
-      <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200 bg-white">
+      {stores.data?.length === 0 && <p className="text-sm text-muted">Nenhuma loja ainda.</p>}
+      <ul className="divide-y divide-line rounded-lg border border-line bg-white">
         {stores.data?.map((s) => (
           <li key={s.id} className="flex items-center justify-between px-4 py-3 text-sm">
             <span>
-              <span className="font-medium text-neutral-900">{s.name}</span>{" "}
-              <span className="text-neutral-500">{s.timezone}</span>
+              <span className="font-medium text-ink">{s.name}</span>{" "}
+              <span className="text-muted">{s.timezone}</span>
             </span>
             <span className="flex gap-4">
               <Link to={`/o/${orgId}/stores/${s.id}/sla`} className={linkClass}>
@@ -87,11 +87,11 @@ export function StoresPage() {
       </ul>
       {canWrite && (
         <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
-          <label className="text-sm font-medium text-neutral-700">
+          <label className="text-sm font-medium text-ink-soft">
             Nome
             <input name="name" required className={inputClass} />
           </label>
-          <label className="text-sm font-medium text-neutral-700">
+          <label className="text-sm font-medium text-ink-soft">
             Fuso horário
             <input name="timezone" required defaultValue="America/Sao_Paulo" className={inputClass} />
           </label>
@@ -99,7 +99,7 @@ export function StoresPage() {
             Criar loja
           </button>
           {error && (
-            <p role="alert" className="w-full text-sm text-red-600">
+            <p role="alert" className="w-full text-sm text-danger">
               {error}
             </p>
           )}
