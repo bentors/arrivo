@@ -1,10 +1,11 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { canWrite as roleCanWrite, useRole } from "../auth/useRole";
 import { smallButtonClass } from "../layout/ui";
+import { useStores } from "../layout/useStores";
 import { inputClass, linkClass } from "./AuthCard";
 
 type Store = components["schemas"]["Store"];
@@ -14,16 +15,7 @@ export function StoresPage() {
   const canWrite = roleCanWrite(useRole(orgId));
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const stores = useQuery({
-    queryKey: ["stores", orgId],
-    queryFn: async () => {
-      const { data } = await api.GET("/api/orgs/{org_id}/stores/", {
-        params: { path: { org_id: orgId } },
-      });
-      if (!data) throw new Error("stores failed");
-      return data;
-    },
-  });
+  const stores = useStores(orgId);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

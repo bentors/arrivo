@@ -1,10 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useMatch, useNavigate, useParams } from "react-router";
-import { api } from "../api/client";
 import { useLogout } from "../auth/useLogout";
 import { useMe } from "../auth/useMe";
 import { Logo } from "./Logo";
 import { roleLabels, selectClass } from "./ui";
+import { useStores } from "./useStores";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   isActive
@@ -20,17 +19,7 @@ export function OrgLayout() {
   const navigate = useNavigate();
   const { logout, failed: logoutError } = useLogout();
   const membership = me?.memberships.find((m) => m.organization.id === orgId);
-  const stores = useQuery({
-    queryKey: ["stores", orgId],
-    enabled: !!membership,
-    queryFn: async () => {
-      const { data } = await api.GET("/api/orgs/{org_id}/stores/", {
-        params: { path: { org_id: orgId } },
-      });
-      if (!data) throw new Error("stores failed");
-      return data;
-    },
-  });
+  const stores = useStores(orgId, !!membership);
 
   if (!me || !membership) {
     return (
@@ -84,6 +73,9 @@ export function OrgLayout() {
         </div>
         {storeId && (
           <nav aria-label="Loja" className="flex flex-col gap-0.5 text-[15px]">
+            <NavLink to={`${store}/orders`} className={navClass}>
+              Pedidos
+            </NavLink>
             <NavLink to={`${store}/sla`} className={navClass}>
               Prazos
             </NavLink>
