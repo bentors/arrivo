@@ -96,3 +96,36 @@ def test_refresh_skips_clock_changed_since_read(monkeypatch: pytest.MonkeyPatch)
 def test_beat_schedule_registered() -> None:
     tasks = {e["task"] for e in settings.CELERY_BEAT_SCHEDULE.values()}
     assert "sla.tasks.refresh_open_clocks" in tasks
+
+
+def test_generation_failure_keeps_refresh_and_later_orgs(monkeypatch: pytest.MonkeyPatch) -> None:
+    from alerts.models import AlertSetting, Notification
+    from alerts.services import generate_notifications
+
+    stores = [make_store(make_org("A")), make_store(make_org("B"))]
+    monkeypatch.setattr("sla.tasks.timezone.now", lambda: START + timedelta(days=9))
+    clocks = []
+    for s in stores:
+        clocks.append(make_clock(s, ClockStatus.ON_TRACK))
+        with tenant_context(s.organization_id):
+            AlertSetting.objects.create(
+                organization_id=s.organization_id, store=s, recipients=["a@x.com"]
+            )
+    calls = []
+
+    def flaky(now: Any) -> int:
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("boom")
+        return generate_notifications(now)
+
+    monkeypatch.setattr("sla.tasks.generate_notifications", flaky)
+
+    assert refresh_open_clocks() == 2
+    statuses = [status_of(s, c) for s, c in zip(stores, clocks, strict=True)]
+    assert statuses == [ClockStatus.AT_RISK] * 2
+    made = 0
+    for s in stores:
+        with tenant_context(s.organization_id):
+            made += Notification.objects.count()
+    assert made == 1
