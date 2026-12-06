@@ -818,6 +818,7 @@ components:
           items:
             type: string
             format: email
+          maxItems: 50
         notify_at_risk:
           type: boolean
         notify_breached:

@@ -73,3 +73,9 @@ def test_viewer_cannot_put(world):
 def test_other_org_store_404(world):
     r = client_for(world["owner"]).get(url(world, "other_store"))
     assert r.status_code == 404
+
+
+def test_put_rejects_huge_list(world):
+    many = [f"u{i}@x.com" for i in range(51)]
+    r = client_for(world["owner"]).put(url(world), {**DEFAULTS, "recipients": many}, format="json")
+    assert r.status_code == 400

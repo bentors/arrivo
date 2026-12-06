@@ -135,7 +135,7 @@ CELERY_BEAT_SCHEDULE = {
     },
     "send-alert-emails": {
         "task": "alerts.tasks.send_alert_emails",
-        "schedule": crontab(minute=0),
+        "schedule": crontab(minute=5),
     },
 }
 USE_I18N = True

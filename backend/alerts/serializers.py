@@ -4,7 +4,7 @@ from rest_framework import serializers
 
 
 class AlertSettingSerializer(serializers.Serializer[dict[str, Any]]):
-    recipients = serializers.ListField(child=serializers.EmailField())
+    recipients = serializers.ListField(child=serializers.EmailField(), max_length=50)
     notify_at_risk = serializers.BooleanField()
     notify_breached = serializers.BooleanField()
 
