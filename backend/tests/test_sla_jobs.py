@@ -10,7 +10,7 @@ from sla.calendar import clock_status
 from sla.models import ClockStatus, SlaStage, StageClock
 from sla.tasks import refresh_open_clocks
 from stores.models import Store
-from tenancy.context import tenant_context
+from tenancy.context import current_org_id, tenant_context
 from tests.factories import make_org, make_store
 
 pytestmark = pytest.mark.django_db
@@ -129,3 +129,22 @@ def test_generation_failure_keeps_refresh_and_later_orgs(monkeypatch: pytest.Mon
         with tenant_context(s.organization_id):
             made += Notification.objects.count()
     assert made == 1
+
+
+def test_update_failure_in_one_org_does_not_stop_others(monkeypatch: pytest.MonkeyPatch) -> None:
+    from sla.services import update_open_statuses
+
+    bad, good = make_store(make_org("A")), make_store(make_org("B"))
+    monkeypatch.setattr("sla.tasks.timezone.now", lambda: START + timedelta(days=9))
+    bad_clock = make_clock(bad, ClockStatus.ON_TRACK)
+    good_clock = make_clock(good, ClockStatus.ON_TRACK)
+
+    def flaky(now: Any) -> int:
+        if current_org_id() == bad.organization_id:
+            raise RuntimeError("boom")
+        return update_open_statuses(now)
+
+    monkeypatch.setattr("sla.tasks.update_open_statuses", flaky)
+    assert refresh_open_clocks() == 1
+    assert status_of(bad, bad_clock) == ClockStatus.ON_TRACK
+    assert status_of(good, good_clock) == ClockStatus.AT_RISK
