@@ -237,3 +237,52 @@ def test_breached_note_deleted_when_open_clock_moves_back_to_at_risk() -> None:
     assert mail.outbox == []
     with tenant_context(store.organization_id):
         assert Notification.objects.filter(order__store=store).count() == 0
+
+
+def test_tail_counts_only_orders_not_listed() -> None:
+    store = make_store(make_org())
+    setting(store)
+    base = START + timedelta(days=10)
+    # 20 orders with a breached note, plus 3 more orders; the first 5 also have an at_risk note
+    for i in range(23):
+        o = alert(store, "breached", due=base + timedelta(hours=i))
+        if i < 5:
+            with tenant_context(store.organization_id):
+                Notification.objects.create(
+                    organization_id=store.organization_id,
+                    order=o,
+                    stage=SlaStage.HANDLING,
+                    level="at_risk",
+                )
+    send_alert_emails()
+    assert "+3 outros pedidos — ver lista" in mail.outbox[0].body
+
+
+def test_no_tail_when_all_orders_listed() -> None:
+    store = make_store(make_org())
+    setting(store)
+    base = START + timedelta(days=10)
+    for i in range(20):
+        alert(store, "breached", due=base + timedelta(hours=i))
+    send_alert_emails()
+    assert "outros pedidos" not in mail.outbox[0].body
+
+
+def test_finished_met_note_deleted_but_missed_sent() -> None:
+    store = make_store(make_org())
+    setting(store)
+    met = alert(store, "at_risk")
+    missed = alert(store, "breached")
+    with tenant_context(store.organization_id):
+        StageClock.objects.filter(order=met).update(
+            status=ClockStatus.MET, finished_at=START + timedelta(days=1)
+        )
+        StageClock.objects.filter(order=missed).update(
+            status=ClockStatus.MISSED, finished_at=START + timedelta(days=11)
+        )
+    assert send_alert_emails() == 1
+    body = mail.outbox[0].body
+    assert missed.external_id in body
+    assert met.external_id not in body
+    with tenant_context(store.organization_id):
+        assert Notification.objects.filter(order=met).count() == 0

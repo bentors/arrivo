@@ -25,6 +25,9 @@ join orders_order o on o.id = c.order_id
 join alerts_alertsetting s on s.store_id = o.store_id
 where c.finished_at is null
   and cardinality(s.recipients) > 0
+  and not (c.status = 'at_risk' and exists (
+    select 1 from alerts_notification n
+    where n.order_id = c.order_id and n.stage = c.stage and n.level = 'breached'))
   and ((c.status = 'at_risk' and s.notify_at_risk)
     or (c.status = 'breached' and s.notify_breached))
 on conflict on constraint alerts_notification_once do nothing
@@ -90,6 +93,12 @@ def send_store_alerts(store: Store, now: datetime) -> int:
                 order_id__in={n.order_id for n in notes}, finished_at__isnull=True
             ).values_list("order_id", "stage", "status")
         }
+        # a clock finished as met means the order recovered: its notes are stale
+        met = set(
+            StageClock.objects.filter(
+                order_id__in={n.order_id for n in notes}, status=ClockStatus.MET
+            ).values_list("order_id", "stage")
+        )
         enabled = set()
         if cfg and cfg.recipients:
             if cfg.notify_at_risk:
@@ -101,6 +110,7 @@ def send_store_alerts(store: Store, now: datetime) -> int:
             n
             for n in notes
             if (n.order_id, n.stage) in due
+            and (n.order_id, n.stage) not in met
             and n.level in enabled
             and open_status.get((n.order_id, n.stage), n.level) == n.level
         ]

@@ -156,3 +156,15 @@ def test_refresh_open_clocks_generates(monkeypatch: pytest.MonkeyPatch) -> None:
     order = make_clock(store, ClockStatus.AT_RISK)
     refresh_open_clocks()
     assert rows(store) == [(order.id, "handling", "breached")]
+
+
+def test_no_at_risk_when_breached_already_exists() -> None:
+    store = make_store(make_org())
+    setting(store)
+    order = make_clock(store, ClockStatus.BREACHED)
+    assert generate(store) == 1
+    with tenant_context(store.organization_id):
+        Notification.objects.update(emailed_at=START)
+        StageClock.objects.filter(order=order).update(status=ClockStatus.AT_RISK)
+    assert generate(store) == 0
+    assert rows(store) == [(order.id, "handling", "breached")]
