@@ -6,6 +6,7 @@ from django.conf import settings
 from django.core import mail
 
 from alerts.models import AlertSetting, Notification
+from alerts.services import AlertItem, build_alert_email
 from alerts.tasks import send_alert_emails
 from orders.models import Order
 from sla.models import ClockStatus, SlaStage, StageClock
@@ -239,23 +240,20 @@ def test_breached_note_deleted_when_open_clock_moves_back_to_at_risk() -> None:
         assert Notification.objects.filter(order__store=store).count() == 0
 
 
-def test_tail_counts_only_orders_not_listed() -> None:
+def _item(order_id: int, stage: str, hour: int) -> AlertItem:
+    return AlertItem(order_id, f"O-{order_id}", stage, "breached", START + timedelta(hours=hour))
+
+
+def test_tail_counts_only_unlisted_orders() -> None:
     store = make_store(make_org())
-    setting(store)
-    base = START + timedelta(days=10)
-    # 20 orders with a breached note, plus 3 more orders; the first 5 also have an at_risk note
-    for i in range(23):
-        o = alert(store, "breached", due=base + timedelta(hours=i))
-        if i < 5:
-            with tenant_context(store.organization_id):
-                Notification.objects.create(
-                    organization_id=store.organization_id,
-                    order=o,
-                    stage=SlaStage.HANDLING,
-                    level="at_risk",
-                )
-    send_alert_emails()
-    assert "+3 outros pedidos — ver lista" in mail.outbox[0].body
+    listed = [_item(i, "handling", i) for i in range(20)]
+    # 21st item is another stage of an already-listed order: nobody is left out
+    _, body = build_alert_email(store, [*listed, _item(0, "transit", 99)])
+    assert "outros pedidos" not in body
+    # 2 unlisted orders, one with two stage notes
+    extra = [_item(100, "handling", 98), _item(100, "transit", 99), _item(101, "handling", 99)]
+    _, body = build_alert_email(store, [*listed, *extra])
+    assert "+2 outros pedidos — ver lista" in body
 
 
 def test_no_tail_when_all_orders_listed() -> None:

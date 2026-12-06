@@ -63,8 +63,9 @@ def build_alert_email(store: Store, items: list[AlertItem]) -> tuple[str, str]:
             f"Pedido {i.external_id} · {_STAGE[SlaStage(i.stage)]} · "
             f"{_LEVEL[AlertLevel(i.level)]} · prazo {due}\n{base}/{i.order_id}"
         )
-    if len(ordered) > MAX_LINES:
-        lines.append(f"+{len(ordered) - MAX_LINES} outros pedidos — ver lista\n{base}")
+    n = len({i.order_id for i in ordered[MAX_LINES:]} - {i.order_id for i in ordered[:MAX_LINES]})
+    if n:
+        lines.append(f"+{n} outros pedidos — ver lista\n{base}")
     return subject, "\n\n".join(lines)
 
 
