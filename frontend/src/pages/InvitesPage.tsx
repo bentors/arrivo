@@ -34,9 +34,9 @@ export function InvitesPage() {
 
   return (
     <section className="space-y-6">
-      <h1 className="text-xl font-semibold text-neutral-900">Convites</h1>
+      <h1 className="text-3xl font-bold font-stretch-semi-expanded tracking-tight text-ink">Convites</h1>
       <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
-        <label className="text-sm font-medium text-neutral-700">
+        <label className="text-sm font-medium text-ink-soft">
           Papel
           <select name="role" defaultValue="member" className={`${selectClass} mt-1 block`}>
             {Object.entries(roleLabels).map(([value, label]) => (
@@ -51,14 +51,14 @@ export function InvitesPage() {
         </button>
       </form>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
       {url && (
-        <div className="space-y-1 rounded-lg border border-neutral-200 bg-white p-4 text-sm">
-          <code className="block break-all text-neutral-900">{url}</code>
-          <p className="text-neutral-600">Válido por 7 dias, uso único.</p>
+        <div className="space-y-1 rounded-lg border border-line bg-white p-4 text-sm">
+          <code className="block break-all text-ink">{url}</code>
+          <p className="text-muted">Válido por 7 dias, uso único.</p>
         </div>
       )}
     </section>

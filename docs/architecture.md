@@ -401,6 +401,36 @@ after normalization knows where an event came from.
   stage, rejected events.
 - Responsive, accessible basics (labels, contrast, keyboard navigation).
 
+### Dashboard endpoints
+
+All are `GET`, open to any member (viewers included), scoped to the store
+(a store or order outside the organization, or an order of another store, is
+a 404).
+
+- **Orders list**: filters by stage, SLA status and period; newest first
+  (`-placed_at`, `-id`); paginated, 25 per page, as
+  `{count, next, previous, results}`. Pagination is set per view, never
+  globally, so the store list stays unpaginated. The rejected events list is
+  paginated the same way.
+- **Order detail**: the order, its event timeline and its stage clocks.
+- **Overview**: counts of late and at-risk orders, a weekly series, average
+  time per stage and the rejected-event count.
+
+**SLA status of an order** is the status of its open clock (not finished and
+not `canceled`) if it has one, otherwise the status of its latest clock; an
+order with no clock has none (shown as "—", not a filter option).
+
+**Overview definitions**
+- Late / at risk: distinct orders of the store with an open clock in
+  `breached` / `at_risk`.
+- Weekly: the last 12 weeks including the current one, weeks starting Monday
+  in the store timezone; `met` and `missed` count the clocks finished that
+  week (`canceled` excluded). The chart shows `met / (met + missed)`, and a
+  week with no finished clocks has no bar.
+- Stage average: mean of `finished_at - started_at` of `met` and `missed`
+  clocks finished in the last 30 days, per stage; none means no value.
+- Rejected: rejected inbound events received in the last 7 days.
+
 ## 14. Deployment
 
 All free tier, no expiry:

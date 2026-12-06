@@ -679,10 +679,124 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/orgs/{org_id}/stores/{store_id}/rejected-events/:
+  /api/orgs/{org_id}/stores/{store_id}/orders/:
     get:
-      operationId: orgs_stores_rejected_events_list
-      description: The latest rejected events of a store, newest first.
+      operationId: orgs_stores_orders_list
+      description: A store's orders, newest first, with SLA status and filters.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: placed_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: placed_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: sla_status
+        schema:
+          enum:
+          - on_track
+          - at_risk
+          - breached
+          - met
+          - missed
+          - canceled
+          type: string
+          minLength: 1
+        description: |-
+          * `on_track` - On Track
+          * `at_risk` - At Risk
+          * `breached` - Breached
+          * `met` - Met
+          * `missed` - Missed
+          * `canceled` - Canceled
+      - in: query
+        name: stage
+        schema:
+          enum:
+          - placed
+          - paid
+          - shipped
+          - delivered
+          - canceled
+          type: string
+          minLength: 1
+        description: |-
+          * `placed` - Placed
+          * `paid` - Paid
+          * `shipped` - Shipped
+          * `delivered` - Delivered
+          * `canceled` - Canceled
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOrderListList'
+          description: ''
+  /api/orgs/{org_id}/stores/{store_id}/orders/{id}/:
+    get:
+      operationId: orgs_stores_orders_retrieve
+      description: One order with its timeline events and stage clocks.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+          description: ''
+  /api/orgs/{org_id}/stores/{store_id}/overview/:
+    get:
+      operationId: orgs_stores_overview_retrieve
+      description: Late and at-risk counts, weekly SLA results, stage averages and
+        rejected events.
       parameters:
       - in: path
         name: org_id
@@ -705,9 +819,41 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/RejectedEvent'
+                $ref: '#/components/schemas/Overview'
+          description: ''
+  /api/orgs/{org_id}/stores/{store_id}/rejected-events/:
+    get:
+      operationId: orgs_stores_rejected_events_list
+      description: The latest rejected events of a store, newest first.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRejectedEventList'
           description: ''
   /api/orgs/{org_id}/stores/{store_id}/sla-policy/:
     get:
@@ -905,6 +1051,36 @@ components:
       - last_used_at
       - revoked_at
       - secret
+    ClockStatusEnum:
+      enum:
+      - on_track
+      - at_risk
+      - breached
+      - met
+      - missed
+      - canceled
+      type: string
+      description: |-
+        * `on_track` - On Track
+        * `at_risk` - At Risk
+        * `breached` - Breached
+        * `met` - Met
+        * `missed` - Missed
+        * `canceled` - Canceled
+    CurrentStageEnum:
+      enum:
+      - placed
+      - paid
+      - shipped
+      - delivered
+      - canceled
+      type: string
+      description: |-
+        * `placed` - Placed
+        * `paid` - Paid
+        * `shipped` - Shipped
+        * `delivered` - Delivered
+        * `canceled` - Canceled
     Detail:
       type: object
       properties:
@@ -1041,6 +1217,9 @@ components:
       required:
       - organization
       - role
+    NullEnum:
+      enum:
+      - null
     Order:
       type: object
       properties:
@@ -1057,6 +1236,92 @@ components:
       required:
       - external_id
       - placed_at
+    OrderDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        external_id:
+          type: string
+          readOnly: true
+        placed_at:
+          type: string
+          format: date-time
+          readOnly: true
+        current_stage:
+          allOf:
+          - $ref: '#/components/schemas/CurrentStageEnum'
+          readOnly: true
+        tracking_code:
+          type: string
+          readOnly: true
+          nullable: true
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderEvent'
+          readOnly: true
+        clocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageClock'
+          readOnly: true
+      required:
+      - clocks
+      - current_stage
+      - events
+      - external_id
+      - id
+      - placed_at
+      - tracking_code
+    OrderEvent:
+      type: object
+      properties:
+        type:
+          allOf:
+          - $ref: '#/components/schemas/TypeEnum'
+          readOnly: true
+        occurred_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - occurred_at
+      - type
+    OrderList:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        external_id:
+          type: string
+          readOnly: true
+        placed_at:
+          type: string
+          format: date-time
+          readOnly: true
+        current_stage:
+          allOf:
+          - $ref: '#/components/schemas/CurrentStageEnum'
+          readOnly: true
+        sla_status:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/ClockStatusEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        tracking_code:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - current_stage
+      - external_id
+      - id
+      - placed_at
+      - sla_status
+      - tracking_code
     OrganizationRef:
       type: object
       properties:
@@ -1070,6 +1335,73 @@ components:
       required:
       - id
       - name
+    Overview:
+      type: object
+      properties:
+        late:
+          type: integer
+        at_risk:
+          type: integer
+        weekly:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeeklyBucket'
+        stage_avg_seconds:
+          $ref: '#/components/schemas/StageAverage'
+        rejected_last_7d:
+          type: integer
+      required:
+      - at_risk
+      - late
+      - rejected_last_7d
+      - stage_avg_seconds
+      - weekly
+    PaginatedOrderListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderList'
+    PaginatedRejectedEventList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RejectedEvent'
     PasswordReset:
       type: object
       properties:
@@ -1182,6 +1514,62 @@ components:
       required:
       - handling
       - transit
+    StageAverage:
+      type: object
+      properties:
+        handling:
+          type: number
+          format: double
+          nullable: true
+        transit:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - handling
+      - transit
+    StageClock:
+      type: object
+      properties:
+        stage:
+          allOf:
+          - $ref: '#/components/schemas/StageEnum'
+          readOnly: true
+        target_business_days:
+          type: integer
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        due_at:
+          type: string
+          format: date-time
+          readOnly: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ClockStatusEnum'
+          readOnly: true
+      required:
+      - due_at
+      - finished_at
+      - stage
+      - started_at
+      - status
+      - target_business_days
+    StageEnum:
+      enum:
+      - handling
+      - transit
+      type: string
+      description: |-
+        * `handling` - Handling
+        * `transit` - Transit
     Store:
       type: object
       properties:
@@ -1233,6 +1621,20 @@ components:
         * `order.shipped` - Shipped
         * `order.delivered` - Delivered
         * `order.canceled` - Canceled
+    WeeklyBucket:
+      type: object
+      properties:
+        week_start:
+          type: string
+          format: date
+        met:
+          type: integer
+        missed:
+          type: integer
+      required:
+      - met
+      - missed
+      - week_start
   securitySchemes:
     cookieAuth:
       type: apiKey

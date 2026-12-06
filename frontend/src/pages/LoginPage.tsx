@@ -40,11 +40,11 @@ export function LoginPage() {
   return (
     <AuthCard title="Entrar no Arrivo" footer={<HealthStatus />}>
       <form onSubmit={onSubmit} className="space-y-4">
-        <label className="block text-sm font-medium text-neutral-700">
+        <label className="block text-sm font-medium text-ink-soft">
           E-mail
           <input name="email" type="email" autoComplete="email" required className={inputClass} />
         </label>
-        <label className="block text-sm font-medium text-neutral-700">
+        <label className="block text-sm font-medium text-ink-soft">
           Senha
           <input
             name="password"
@@ -55,7 +55,7 @@ export function LoginPage() {
           />
         </label>
         {error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}

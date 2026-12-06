@@ -8,13 +8,13 @@ export function HomeRedirect() {
   const org = me?.memberships[0]?.organization;
   if (org) return <Navigate to={`/o/${org.id}/stores`} replace />;
   return (
-    <div className="p-8 text-sm text-neutral-700">
+    <div className="p-8 text-sm text-ink-soft">
       <p>Você ainda não participa de nenhuma organização.</p>
-      <button type="button" onClick={logout} className="mt-2 text-indigo-600 hover:underline">
+      <button type="button" onClick={logout} className="mt-2 text-accent hover:underline">
         Sair
       </button>
       {failed && (
-        <p role="alert" className="mt-2 text-red-600">
+        <p role="alert" className="mt-2 text-danger">
           Não foi possível sair. Tente novamente.
         </p>
       )}

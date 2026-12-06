@@ -37,13 +37,13 @@ export function AcceptInvitePage() {
   if (lookup.isPending || mePending) {
     return (
       <AuthCard title="Convite">
-        <p className="text-sm text-neutral-500">Carregando…</p>
+        <p className="text-sm text-muted">Carregando…</p>
       </AuthCard>
     );
   }
   const failure = (message: string) => (
     <AuthCard title="Convite">
-      <p role="alert" className="text-sm text-red-600">
+      <p role="alert" className="text-sm text-danger">
         {message}
       </p>
     </AuthCard>
@@ -98,18 +98,18 @@ export function AcceptInvitePage() {
   return (
     <AuthCard title="Convite">
       <form onSubmit={onSubmit} className="space-y-4">
-        <p className="text-sm text-neutral-700">
+        <p className="text-sm text-ink-soft">
           {newOrg
             ? "Crie sua organização no Arrivo."
             : `Convite para ${invite.organization_name} como ${roleLabels[invite.role]}`}
         </p>
         {needsCredentials && (
           <>
-            <label className="block text-sm font-medium text-neutral-700">
+            <label className="block text-sm font-medium text-ink-soft">
               E-mail
               <input name="email" type="email" autoComplete="email" required className={inputClass} />
             </label>
-            <label className="block text-sm font-medium text-neutral-700">
+            <label className="block text-sm font-medium text-ink-soft">
               Senha
               <input
                 name="password"
@@ -122,13 +122,13 @@ export function AcceptInvitePage() {
           </>
         )}
         {newOrg && (
-          <label className="block text-sm font-medium text-neutral-700">
+          <label className="block text-sm font-medium text-ink-soft">
             Nome da organização
             <input name="organization_name" required className={inputClass} />
           </label>
         )}
         {error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {error}
             {error === EXISTING_ACCOUNT && (
               <>

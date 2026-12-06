@@ -67,10 +67,10 @@ export function AlertSettingsPage() {
   const d = settings.data;
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold text-neutral-900">Alertas</h1>
-      {settings.isPending && <p className="text-sm text-neutral-500">Carregando…</p>}
+      <h1 className="text-3xl font-bold font-stretch-semi-expanded tracking-tight text-ink">Alertas</h1>
+      {settings.isPending && <p className="text-sm text-muted">Carregando…</p>}
       {settings.isError && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           Não foi possível carregar os alertas.
         </p>
       )}
@@ -80,7 +80,7 @@ export function AlertSettingsPage() {
           onSubmit={onSave}
           className="max-w-md space-y-3"
         >
-          <label className="block text-sm font-medium text-neutral-700">
+          <label className="block text-sm font-medium text-ink-soft">
             Destinatários (um por linha ou separados por vírgula)
             <textarea
               name="recipients"
@@ -91,8 +91,8 @@ export function AlertSettingsPage() {
               className={inputClass}
             />
           </label>
-          <p id="recipients-hint" className="text-sm text-neutral-500">Sem destinatários, nenhum email é enviado.</p>
-          <label className="flex items-center gap-2 text-sm text-neutral-700">
+          <p id="recipients-hint" className="text-sm text-muted">Sem destinatários, nenhum email é enviado.</p>
+          <label className="flex items-center gap-2 text-sm text-ink-soft">
             <input
               type="checkbox"
               name="notify_at_risk"
@@ -101,7 +101,7 @@ export function AlertSettingsPage() {
             />
             Avisar quando um pedido ficar em risco
           </label>
-          <label className="flex items-center gap-2 text-sm text-neutral-700">
+          <label className="flex items-center gap-2 text-sm text-ink-soft">
             <input
               type="checkbox"
               name="notify_breached"
@@ -117,9 +117,9 @@ export function AlertSettingsPage() {
           )}
           {msg &&
             (msg.ok ? (
-              <p role="status" className="text-sm text-green-700">{msg.text}</p>
+              <p role="status" className="text-sm text-ok">{msg.text}</p>
             ) : (
-              <p role="alert" className="text-sm text-red-600">
+              <p role="alert" className="text-sm text-danger">
                 {msg.text}
               </p>
             ))}

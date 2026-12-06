@@ -6,6 +6,9 @@ import { HomeRedirect } from "./pages/HomeRedirect";
 import { AcceptInvitePage } from "./pages/AcceptInvitePage";
 import { AlertSettingsPage } from "./pages/AlertSettingsPage";
 import { ApiKeysPage } from "./pages/ApiKeysPage";
+import { OverviewPage } from "./pages/OverviewPage";
+import { OrderPage } from "./pages/OrderPage";
+import { OrdersPage } from "./pages/OrdersPage";
 import { RejectedEventsPage } from "./pages/RejectedEventsPage";
 import { InvitesPage } from "./pages/InvitesPage";
 import { SlaSettingsPage } from "./pages/SlaSettingsPage";
@@ -25,6 +28,9 @@ export default function App() {
         <Route path="/o/:orgId" element={<OrgLayout />}>
           <Route index element={<Navigate to="stores" replace />} />
           <Route path="stores" element={<StoresPage />} />
+          <Route path="stores/:storeId" element={<OverviewPage />} />
+          <Route path="stores/:storeId/orders" element={<OrdersPage />} />
+          <Route path="stores/:storeId/orders/:orderId" element={<OrderPage />} />
           <Route path="stores/:storeId/api-keys" element={<ApiKeysPage />} />
           <Route path="stores/:storeId/sla" element={<SlaSettingsPage />} />
           <Route path="stores/:storeId/alerts" element={<AlertSettingsPage />} />
