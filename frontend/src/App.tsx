@@ -4,6 +4,7 @@ import { RequireAuth } from "./auth/RequireAuth";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { HomeRedirect } from "./pages/HomeRedirect";
 import { AcceptInvitePage } from "./pages/AcceptInvitePage";
+import { AlertSettingsPage } from "./pages/AlertSettingsPage";
 import { ApiKeysPage } from "./pages/ApiKeysPage";
 import { RejectedEventsPage } from "./pages/RejectedEventsPage";
 import { InvitesPage } from "./pages/InvitesPage";
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="stores" element={<StoresPage />} />
           <Route path="stores/:storeId/api-keys" element={<ApiKeysPage />} />
           <Route path="stores/:storeId/sla" element={<SlaSettingsPage />} />
+          <Route path="stores/:storeId/alerts" element={<AlertSettingsPage />} />
           <Route path="stores/:storeId/rejected-events" element={<RejectedEventsPage />} />
           <Route path="invites" element={<InvitesPage />} />
         </Route>
