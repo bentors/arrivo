@@ -350,12 +350,14 @@ after normalization knows where an event came from.
   organization records a `Notification` for every open clock that is
   `at_risk` or `breached`, only for stores that have recipients and have that
   level enabled. The unique `(order, stage, level)` makes it once per order,
-  stage and level. The insert takes only key-share locks on orders, which don't
+  stage and level. No `at_risk` notification is created when a `breached` one
+  already exists for the same order and stage, emailed or not. The insert takes only key-share locks on orders, which don't
   conflict with ingestion's no-key update lock, so it never blocks ingestion.
   Generation runs in its own savepoint; if it fails for an organization, the
   error is logged, that organization's status refresh is kept and the job
   moves on to the next organization.
-- **Emails are batched.** A separate beat job runs at minute 0 of every hour.
+- **Emails are batched.** A separate beat job runs at minute 5 of every hour, after the
+  refresh at minute 0 has committed.
   For each store with unsent notifications it opens one tenant transaction,
   sends one email to the recipients and marks the notifications as emailed.
   This keeps a busy store inside the free email quota (Resend about 100/day,
@@ -363,8 +365,9 @@ after normalization knows where an event came from.
 - **Stale notifications are deleted, not sent.** Before sending, unsent
   notifications whose clock is gone or `canceled`, whose level is now
   disabled, or whose store has no setting or no recipients are deleted. A
-  clock that recovered to `met` or `missed` still counts as a clock, so its
-  notification is sent; the email shows the due date. A notification
+  clock that finished as `met` makes its notifications stale (the order
+  recovered). A clock finished as `missed` still counts, so its notification is
+  sent; the email shows the due date. A notification
   is also deleted when its clock is still open and its status no longer
   matches the notification's level (for example a day off moved `due_at` and
   the clock went back to `at_risk` or `on_track`). An `at_risk` notification is
@@ -372,8 +375,8 @@ after normalization knows where an event came from.
   the email shows only "atrasado".
 - **Email shape.** Plain, short pt-BR email with a link to each order in the
   dashboard. At most 20 lines, breached first and then earliest `due_at`; any
-  remainder is one last line, "+N outros pedidos — ver lista", linking to the
-  orders list.
+  remaining orders (distinct orders not already listed) are one last line,
+  "+N outros pedidos — ver lista", linking to the orders list.
 - **Failures.** A store whose send fails is logged and skipped; the other
   stores continue and its notifications stay unsent for the next hour. The
   email is sent before the commit, so a failed commit after a sent email
