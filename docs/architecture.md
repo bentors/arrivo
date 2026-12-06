@@ -352,6 +352,9 @@ after normalization knows where an event came from.
   level enabled. The unique `(order, stage, level)` makes it once per order,
   stage and level. The insert takes only key-share locks on orders, which don't
   conflict with ingestion's no-key update lock, so it never blocks ingestion.
+  Generation runs in its own savepoint; if it fails for an organization, the
+  error is logged, that organization's status refresh is kept and the job
+  moves on to the next organization.
 - **Emails are batched.** A separate beat job runs at minute 0 of every hour.
   For each store with unsent notifications it opens one tenant transaction,
   sends one email to the recipients and marks the notifications as emailed.
@@ -361,7 +364,12 @@ after normalization knows where an event came from.
   notifications whose clock is gone or `canceled`, whose level is now
   disabled, or whose store has no setting or no recipients are deleted. A
   clock that recovered to `met` or `missed` still counts as a clock, so its
-  notification is sent; the email shows the due date.
+  notification is sent; the email shows the due date. A notification
+  is also deleted when its clock is still open and its status no longer
+  matches the notification's level (for example a day off moved `due_at` and
+  the clock went back to `at_risk` or `on_track`). An `at_risk` notification is
+  deleted too when the same order and stage has a surviving `breached` one, so
+  the email shows only "atrasado".
 - **Email shape.** Plain, short pt-BR email with a link to each order in the
   dashboard. At most 20 lines, breached first and then earliest `due_at`; any
   remainder is one last line, "+N outros pedidos — ver lista", linking to the
