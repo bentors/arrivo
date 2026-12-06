@@ -154,7 +154,7 @@ in [database.md](database.md).
   `StoreDayOff` (store, date, reason), `StageClock` (order, stage, target
   days copied from the policy, started at, due at, finished at, status).
 - **alerts**: `AlertSetting` (store, recipients, enabled levels),
-  `Notification` (order, stage, level, sent at). Unique on
+  `Notification` (order, stage, level, created at, emailed at). Unique on
   `(order, stage, level)` so an alert is sent once.
 - **integrations** (phases 6-7): `Connection` (store, provider, encrypted
   OAuth tokens, status).
@@ -335,18 +335,53 @@ after normalization knows where an event came from.
   clocks (`on_track` to `at_risk` to `breached`), using the same Python rule as
   the recompute, so there is one rule in one place. It scans all open clocks
   per organization; the rules move into SQL on `due_at` if open clocks pass
-  about 100k. Status changes do not trigger anything yet: alerts come in
-  phase 4.
+  about 100k. After the statuses are updated, the same job generates alert
+  notifications (section 12).
 
 ## 12. Alerts
 
-- A `Notification` is recorded once per order, stage and level when a clock
-  becomes `at_risk` or `breached`.
-- Emails are batched: at most one email per store per hour, listing the new
-  notifications. This keeps a busy store inside the free email quota
-  (Resend about 100/day, Brevo about 300/day). The batching interval is a
-  setting.
-- Plain, short pt-BR emails with a link to the order in the dashboard.
+- **Settings.** Each store has an `AlertSetting` with up to 10 recipients and
+  two switches, `notify_at_risk` and `notify_breached`, both on by default.
+  A store with no setting or no recipients gets no alerts. Settings are
+  edited on the "Alertas" page (`GET`/`PUT
+  /api/orgs/<org>/stores/<store>/alert-settings/`).
+- **Generation.** Inside the 15-minute `refresh_open_clocks` job, after the
+  statuses are updated, one `INSERT ... SELECT ... ON CONFLICT DO NOTHING` per
+  organization records a `Notification` for every open clock that is
+  `at_risk` or `breached`, only for stores that have recipients and have that
+  level enabled. The unique `(order, stage, level)` makes it once per order,
+  stage and level. No `at_risk` notification is created when a `breached` one
+  already exists for the same order and stage, emailed or not. The insert takes only key-share locks on orders, which don't
+  conflict with ingestion's no-key update lock, so it never blocks ingestion.
+  Generation runs in its own savepoint; if it fails for an organization, the
+  error is logged, that organization's status refresh is kept and the job
+  moves on to the next organization.
+- **Emails are batched.** A separate beat job runs at minute 5 of every hour, after the
+  refresh at minute 0 has committed.
+  For each store with unsent notifications it opens one tenant transaction,
+  sends one email to the recipients and marks the notifications as emailed.
+  This keeps a busy store inside the free email quota (Resend about 100/day,
+  Brevo about 300/day). The interval is fixed by the beat schedule.
+- **Stale notifications are deleted, not sent.** Before sending, unsent
+  notifications whose clock is gone or `canceled`, whose level is now
+  disabled, or whose store has no setting or no recipients are deleted. A
+  clock that finished as `met` makes its notifications stale (the order
+  recovered). A clock finished as `missed` still counts, so its notification is
+  sent; the email shows the due date. A notification
+  is also deleted when its clock is still open and its status no longer
+  matches the notification's level (for example a day off moved `due_at` and
+  the clock went back to `at_risk` or `on_track`). An `at_risk` notification is
+  deleted too when the same order and stage has a surviving `breached` one, so
+  the email shows only "atrasado".
+- **Email shape.** Plain, short pt-BR email with a link to each order in the
+  dashboard. At most 20 lines, breached first and then earliest `due_at`; any
+  remaining orders (distinct orders not already listed) are one last line,
+  "+N outros pedidos — ver lista", linking to the orders list.
+- **Failures.** A store whose send fails is logged and skipped; the other
+  stores continue and its notifications stay unsent for the next hour. The
+  email is sent before the commit, so a failed commit after a sent email
+  re-sends it the next hour. An outbox table would fix that if it ever
+  matters.
 - Customer pre-alerts (pickup and delivery notice to the end customer) are
   phase 7, opt-in per store, and are the first feature that stores customer
   email addresses.

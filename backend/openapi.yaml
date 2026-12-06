@@ -410,6 +410,73 @@ paths:
               schema:
                 $ref: '#/components/schemas/Store'
           description: ''
+  /api/orgs/{org_id}/stores/{store_id}/alert-settings/:
+    get:
+      operationId: orgs_stores_alert_settings_retrieve
+      description: Read and replace who gets the hourly alert email for a store.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertSetting'
+          description: ''
+    put:
+      operationId: orgs_stores_alert_settings_update
+      description: Read and replace who gets the hourly alert email for a store.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertSetting'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AlertSetting'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AlertSetting'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertSetting'
+          description: ''
   /api/orgs/{org_id}/stores/{store_id}/api-keys/:
     get:
       operationId: orgs_stores_api_keys_list
@@ -743,6 +810,23 @@ paths:
           description: ''
 components:
   schemas:
+    AlertSetting:
+      type: object
+      properties:
+        recipients:
+          type: array
+          items:
+            type: string
+            format: email
+          maxItems: 50
+        notify_at_risk:
+          type: boolean
+        notify_breached:
+          type: boolean
+      required:
+      - notify_at_risk
+      - notify_breached
+      - recipients
     ApiKey:
       type: object
       properties:

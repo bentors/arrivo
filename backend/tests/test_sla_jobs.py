@@ -10,7 +10,7 @@ from sla.calendar import clock_status
 from sla.models import ClockStatus, SlaStage, StageClock
 from sla.tasks import refresh_open_clocks
 from stores.models import Store
-from tenancy.context import tenant_context
+from tenancy.context import current_org_id, tenant_context
 from tests.factories import make_org, make_store
 
 pytestmark = pytest.mark.django_db
@@ -96,3 +96,55 @@ def test_refresh_skips_clock_changed_since_read(monkeypatch: pytest.MonkeyPatch)
 def test_beat_schedule_registered() -> None:
     tasks = {e["task"] for e in settings.CELERY_BEAT_SCHEDULE.values()}
     assert "sla.tasks.refresh_open_clocks" in tasks
+
+
+def test_generation_failure_keeps_refresh_and_later_orgs(monkeypatch: pytest.MonkeyPatch) -> None:
+    from alerts.models import AlertSetting, Notification
+    from alerts.services import generate_notifications
+
+    stores = [make_store(make_org("A")), make_store(make_org("B"))]
+    monkeypatch.setattr("sla.tasks.timezone.now", lambda: START + timedelta(days=9))
+    clocks = []
+    for s in stores:
+        clocks.append(make_clock(s, ClockStatus.ON_TRACK))
+        with tenant_context(s.organization_id):
+            AlertSetting.objects.create(
+                organization_id=s.organization_id, store=s, recipients=["a@x.com"]
+            )
+    calls = []
+
+    def flaky(now: Any) -> int:
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("boom")
+        return generate_notifications(now)
+
+    monkeypatch.setattr("sla.tasks.generate_notifications", flaky)
+
+    assert refresh_open_clocks() == 2
+    statuses = [status_of(s, c) for s, c in zip(stores, clocks, strict=True)]
+    assert statuses == [ClockStatus.AT_RISK] * 2
+    made = 0
+    for s in stores:
+        with tenant_context(s.organization_id):
+            made += Notification.objects.count()
+    assert made == 1
+
+
+def test_update_failure_in_one_org_does_not_stop_others(monkeypatch: pytest.MonkeyPatch) -> None:
+    from sla.services import update_open_statuses
+
+    bad, good = make_store(make_org("A")), make_store(make_org("B"))
+    monkeypatch.setattr("sla.tasks.timezone.now", lambda: START + timedelta(days=9))
+    bad_clock = make_clock(bad, ClockStatus.ON_TRACK)
+    good_clock = make_clock(good, ClockStatus.ON_TRACK)
+
+    def flaky(now: Any) -> int:
+        if current_org_id() == bad.organization_id:
+            raise RuntimeError("boom")
+        return update_open_statuses(now)
+
+    monkeypatch.setattr("sla.tasks.update_open_statuses", flaky)
+    assert refresh_open_clocks() == 1
+    assert status_of(bad, bad_clock) == ClockStatus.ON_TRACK
+    assert status_of(good, good_clock) == ClockStatus.AT_RISK

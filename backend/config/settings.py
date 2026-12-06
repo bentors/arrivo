@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "ingestion",
     "orders",
     "sla",
+    "alerts",
     "rest_framework",
     "drf_spectacular",
 ]
@@ -90,6 +91,7 @@ SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
 EMAIL_BACKEND = os.environ.get(
     "DJANGO_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
 )
+EMAIL_TIMEOUT = 20
 DEFAULT_FROM_EMAIL = "Arrivo <no-reply@arrivo.local>"
 
 _V = "django.contrib.auth.password_validation"
@@ -130,6 +132,10 @@ CELERY_BEAT_SCHEDULE = {
     "refresh-open-clocks": {
         "task": "sla.tasks.refresh_open_clocks",
         "schedule": crontab(minute="*/15"),
+    },
+    "send-alert-emails": {
+        "task": "alerts.tasks.send_alert_emails",
+        "schedule": crontab(minute=5),
     },
 }
 USE_I18N = True

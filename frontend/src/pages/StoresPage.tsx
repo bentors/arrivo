@@ -72,6 +72,9 @@ export function StoresPage() {
               <Link to={`/o/${orgId}/stores/${s.id}/sla`} className={linkClass}>
                 Prazos
               </Link>
+              <Link to={`/o/${orgId}/stores/${s.id}/alerts`} className={linkClass}>
+                Alertas
+              </Link>
               <Link to={`/o/${orgId}/stores/${s.id}/api-keys`} className={linkClass}>
                 Chaves de API
               </Link>
