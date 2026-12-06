@@ -127,9 +127,11 @@ def test_cap_at_20_most_urgent_first() -> None:
     store = make_store(make_org())
     setting(store)
     base = START + timedelta(days=10)
-    late = [alert(store, "breached", due=base + timedelta(hours=i + 30)) for i in range(5)]
     for i in range(20):
         alert(store, "at_risk", due=base + timedelta(hours=i))
+    # created in descending due order, so pk order differs from the expected order
+    late = [alert(store, "breached", due=base + timedelta(hours=i + 30)) for i in (4, 3, 2, 1, 0)]
+    late.reverse()
     send_alert_emails()
     body = mail.outbox[0].body
     lines = [ln for ln in body.splitlines() if ln.startswith("Pedido ")]

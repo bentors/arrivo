@@ -138,6 +138,17 @@ def test_only_stores_with_settings() -> None:
     assert rows(one) == [(notified.id, "handling", "breached")]
 
 
+def test_generation_is_scoped_to_the_current_org() -> None:
+    a, b = make_store(make_org("A")), make_store(make_org("B"))
+    setting(a)
+    setting(b)
+    make_clock(a, ClockStatus.BREACHED)
+    make_clock(b, ClockStatus.BREACHED)
+    assert generate(a) == 1
+    assert len(rows(a)) == 1
+    assert rows(b) == []
+
+
 def test_refresh_open_clocks_generates(monkeypatch: pytest.MonkeyPatch) -> None:
     store = make_store(make_org())
     setting(store)
