@@ -1,6 +1,7 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
+from alerts.views import AlertSettingView
 from ingestion.views import RejectedEventListView
 from sla.views import DayOffDetailView, DayOffListView, SlaPolicyView
 from stores.views import ApiKeyViewSet, StoreViewSet
@@ -33,6 +34,11 @@ urlpatterns = [
         "stores/<uuid:store_id>/days-off/<int:pk>/",
         DayOffDetailView.as_view(),
         name="day-off-detail",
+    ),
+    path(
+        "stores/<uuid:store_id>/alert-settings/",
+        AlertSettingView.as_view(),
+        name="alert-settings",
     ),
     *router.urls,
 ]

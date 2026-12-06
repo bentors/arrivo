@@ -200,6 +200,24 @@ export interface paths {
         patch: operations["orgs_stores_partial_update"];
         trace?: never;
     };
+    "/api/orgs/{org_id}/stores/{store_id}/alert-settings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read and replace who gets the hourly alert email for a store. */
+        get: operations["orgs_stores_alert_settings_retrieve"];
+        /** @description Read and replace who gets the hourly alert email for a store. */
+        put: operations["orgs_stores_alert_settings_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orgs/{org_id}/stores/{store_id}/api-keys/": {
         parameters: {
             query?: never;
@@ -324,6 +342,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AlertSetting: {
+            recipients: string[];
+            notify_at_risk: boolean;
+            notify_breached: boolean;
+        };
         ApiKey: {
             /** Format: uuid */
             readonly id: string;
@@ -919,6 +942,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Store"];
+                };
+            };
+        };
+    };
+    orgs_stores_alert_settings_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertSetting"];
+                };
+            };
+        };
+    };
+    orgs_stores_alert_settings_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertSetting"];
+                "application/x-www-form-urlencoded": components["schemas"]["AlertSetting"];
+                "multipart/form-data": components["schemas"]["AlertSetting"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertSetting"];
                 };
             };
         };
