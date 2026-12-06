@@ -12,6 +12,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from config.pagination import StandardPagination
 from ingestion.auth import EventThrottle, SignatureAuthentication
 from ingestion.models import InboundEvent, Source
 from ingestion.models import Status as EventStatus
@@ -135,14 +136,13 @@ class RejectedEventListView(OrgScopedMixin, generics.ListAPIView[InboundEvent]):
     """The latest rejected events of a store, newest first."""
 
     serializer_class = RejectedEventSerializer
-    pagination_class = None
+    pagination_class = StandardPagination
 
     def get_queryset(self) -> QuerySet[InboundEvent]:
         if getattr(self, "swagger_fake_view", False):
             return QuerySet(model=InboundEvent).none()  # schema generation has no tenant context
         if not Store.objects.filter(pk=self.kwargs["store_id"]).exists():
             raise NotFound
-        # ponytail: fixed cap, paginate when the orders list brings pagination in phase 4
         return InboundEvent.objects.filter(
             store_id=self.kwargs["store_id"], status=EventStatus.REJECTED
-        ).order_by("-received_at", "-id")[:100]
+        ).order_by("-received_at", "-id")

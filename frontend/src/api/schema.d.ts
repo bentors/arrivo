@@ -445,6 +445,21 @@ export interface components {
             readonly id: string;
             name: string;
         };
+        PaginatedRejectedEventList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["RejectedEvent"][];
+        };
         PasswordReset: {
             /** Format: email */
             email: string;
@@ -1143,7 +1158,10 @@ export interface operations {
     };
     orgs_stores_rejected_events_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+            };
             header?: never;
             path: {
                 org_id: string;
@@ -1158,7 +1176,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RejectedEvent"][];
+                    "application/json": components["schemas"]["PaginatedRejectedEventList"];
                 };
             };
         };

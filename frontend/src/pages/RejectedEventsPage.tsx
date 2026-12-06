@@ -1,15 +1,33 @@
-import { useQuery } from "@tanstack/react-query";
-import { useParams } from "react-router";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useParams, useSearchParams } from "react-router";
 import { api } from "../api/client";
+import { Pager } from "../components/Pager";
+import { formatDateTime } from "../layout/format";
+import { useStore } from "../layout/useStores";
 
 export function RejectedEventsPage() {
   const { orgId = "", storeId = "" } = useParams();
+  const [params, setParams] = useSearchParams();
+  const store = useStore(orgId, storeId);
+  const page = Math.max(1, Number(params.get("page")) || 1);
   const events = useQuery({
-    queryKey: ["rejected-events", orgId, storeId],
+    queryKey: ["rejected-events", orgId, storeId, page],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const { data } = await api.GET("/api/orgs/{org_id}/stores/{store_id}/rejected-events/", {
-        params: { path: { org_id: orgId, store_id: storeId } },
+      const { data, response } = await api.GET("/api/orgs/{org_id}/stores/{store_id}/rejected-events/", {
+        params: { path: { org_id: orgId, store_id: storeId }, query: { page } },
       });
+      // An out-of-range page 404s: drop `page` so the list reloads at page 1.
+      if (response.status === 404 && page > 1) {
+        setParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            next.delete("page");
+            return next;
+          },
+          { replace: true },
+        );
+      }
       if (!data) throw new Error("rejected events failed");
       return data;
     },
@@ -24,10 +42,10 @@ export function RejectedEventsPage() {
           Não foi possível carregar os eventos rejeitados.
         </p>
       )}
-      {events.data?.length === 0 && (
+      {events.data?.results.length === 0 && (
         <p className="text-sm text-muted">Nenhum evento rejeitado.</p>
       )}
-      {!!events.data?.length && (
+      {!!events.data?.results.length && (
         <div className="overflow-x-auto rounded-lg border border-line bg-white">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-line text-muted">
@@ -39,19 +57,26 @@ export function RejectedEventsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {events.data.map((e) => (
+              {events.data.results.map((e) => (
                 <tr key={e.id}>
                   <td className="px-4 py-2 font-mono text-ink">{e.external_event_id}</td>
                   <td className="px-4 py-2 text-ink-soft">{e.event_type || "—"}</td>
                   <td className="px-4 py-2 text-ink-soft">{e.error}</td>
                   <td className="px-4 py-2 text-ink-soft">
-                    {new Date(e.received_at).toLocaleString("pt-BR")}
+                    {store ? formatDateTime(e.received_at, store.timezone) : "…"}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      )}
+      {events.data && (
+        <Pager
+          page={page}
+          count={events.data.count}
+          onPage={(p) => setParams({ page: String(p) })}
+        />
       )}
     </section>
   );
