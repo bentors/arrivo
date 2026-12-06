@@ -287,6 +287,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{org_id}/stores/{store_id}/orders/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A store's orders, newest first, with SLA status and filters. */
+        get: operations["orgs_stores_orders_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orgs/{org_id}/stores/{store_id}/rejected-events/": {
         parameters: {
             query?: never;
@@ -375,6 +392,15 @@ export interface components {
             readonly revoked_at: string | null;
             readonly secret: string;
         };
+        /**
+         * @description * `placed` - Placed
+         *     * `paid` - Paid
+         *     * `shipped` - Shipped
+         *     * `delivered` - Delivered
+         *     * `canceled` - Canceled
+         * @enum {string}
+         */
+        CurrentStageEnum: "placed" | "paid" | "shipped" | "delivered" | "canceled";
         Detail: {
             detail: string;
         };
@@ -434,16 +460,42 @@ export interface components {
             organization: components["schemas"]["OrganizationRef"];
             role: components["schemas"]["RoleEnum"];
         };
+        /** @enum {unknown} */
+        NullEnum: null;
         Order: {
             external_id: string;
             /** Format: date-time */
             placed_at: string;
             tracking_code?: string | null;
         };
+        OrderList: {
+            readonly id: number;
+            readonly external_id: string;
+            /** Format: date-time */
+            readonly placed_at: string;
+            readonly current_stage: components["schemas"]["CurrentStageEnum"];
+            sla_status: (components["schemas"]["SlaStatusEnum"] | components["schemas"]["NullEnum"]) | null;
+            readonly tracking_code: string | null;
+        };
         OrganizationRef: {
             /** Format: uuid */
             readonly id: string;
             name: string;
+        };
+        PaginatedOrderListList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["OrderList"][];
         };
         PaginatedRejectedEventList: {
             /** @example 123 */
@@ -508,6 +560,16 @@ export interface components {
             handling: number;
             transit: number;
         };
+        /**
+         * @description * `on_track` - On Track
+         *     * `at_risk` - At Risk
+         *     * `breached` - Breached
+         *     * `met` - Met
+         *     * `missed` - Missed
+         *     * `canceled` - Canceled
+         * @enum {string}
+         */
+        SlaStatusEnum: "on_track" | "at_risk" | "breached" | "met" | "missed" | "canceled";
         Store: {
             /** Format: uuid */
             readonly id: string;
@@ -1153,6 +1215,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    orgs_stores_orders_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                placed_from?: string;
+                placed_to?: string;
+                /**
+                 * @description * `on_track` - On Track
+                 *     * `at_risk` - At Risk
+                 *     * `breached` - Breached
+                 *     * `met` - Met
+                 *     * `missed` - Missed
+                 *     * `canceled` - Canceled
+                 */
+                sla_status?: "on_track" | "at_risk" | "breached" | "met" | "missed" | "canceled";
+                /**
+                 * @description * `placed` - Placed
+                 *     * `paid` - Paid
+                 *     * `shipped` - Shipped
+                 *     * `delivered` - Delivered
+                 *     * `canceled` - Canceled
+                 */
+                stage?: "placed" | "paid" | "shipped" | "delivered" | "canceled";
+            };
+            header?: never;
+            path: {
+                org_id: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedOrderListList"];
+                };
             };
         };
     };

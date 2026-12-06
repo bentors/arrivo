@@ -679,6 +679,86 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/orgs/{org_id}/stores/{store_id}/orders/:
+    get:
+      operationId: orgs_stores_orders_list
+      description: A store's orders, newest first, with SLA status and filters.
+      parameters:
+      - in: path
+        name: org_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: placed_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: placed_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: sla_status
+        schema:
+          enum:
+          - on_track
+          - at_risk
+          - breached
+          - met
+          - missed
+          - canceled
+          type: string
+          minLength: 1
+        description: |-
+          * `on_track` - On Track
+          * `at_risk` - At Risk
+          * `breached` - Breached
+          * `met` - Met
+          * `missed` - Missed
+          * `canceled` - Canceled
+      - in: query
+        name: stage
+        schema:
+          enum:
+          - placed
+          - paid
+          - shipped
+          - delivered
+          - canceled
+          type: string
+          minLength: 1
+        description: |-
+          * `placed` - Placed
+          * `paid` - Paid
+          * `shipped` - Shipped
+          * `delivered` - Delivered
+          * `canceled` - Canceled
+      - in: path
+        name: store_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOrderListList'
+          description: ''
   /api/orgs/{org_id}/stores/{store_id}/rejected-events/:
     get:
       operationId: orgs_stores_rejected_events_list
@@ -909,6 +989,20 @@ components:
       - last_used_at
       - revoked_at
       - secret
+    CurrentStageEnum:
+      enum:
+      - placed
+      - paid
+      - shipped
+      - delivered
+      - canceled
+      type: string
+      description: |-
+        * `placed` - Placed
+        * `paid` - Paid
+        * `shipped` - Shipped
+        * `delivered` - Delivered
+        * `canceled` - Canceled
     Detail:
       type: object
       properties:
@@ -1045,6 +1139,9 @@ components:
       required:
       - organization
       - role
+    NullEnum:
+      enum:
+      - null
     Order:
       type: object
       properties:
@@ -1061,6 +1158,39 @@ components:
       required:
       - external_id
       - placed_at
+    OrderList:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        external_id:
+          type: string
+          readOnly: true
+        placed_at:
+          type: string
+          format: date-time
+          readOnly: true
+        current_stage:
+          allOf:
+          - $ref: '#/components/schemas/CurrentStageEnum'
+          readOnly: true
+        sla_status:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/SlaStatusEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        tracking_code:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - current_stage
+      - external_id
+      - id
+      - placed_at
+      - sla_status
+      - tracking_code
     OrganizationRef:
       type: object
       properties:
@@ -1074,6 +1204,29 @@ components:
       required:
       - id
       - name
+    PaginatedOrderListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderList'
     PaginatedRejectedEventList:
       type: object
       required:
@@ -1209,6 +1362,22 @@ components:
       required:
       - handling
       - transit
+    SlaStatusEnum:
+      enum:
+      - on_track
+      - at_risk
+      - breached
+      - met
+      - missed
+      - canceled
+      type: string
+      description: |-
+        * `on_track` - On Track
+        * `at_risk` - At Risk
+        * `breached` - Breached
+        * `met` - Met
+        * `missed` - Missed
+        * `canceled` - Canceled
     Store:
       type: object
       properties:
