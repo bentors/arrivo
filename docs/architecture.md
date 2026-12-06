@@ -350,8 +350,8 @@ after normalization knows where an event came from.
   organization records a `Notification` for every open clock that is
   `at_risk` or `breached`, only for stores that have recipients and have that
   level enabled. The unique `(order, stage, level)` makes it once per order,
-  stage and level. The insert takes no locks on clocks or orders, so it never
-  blocks ingestion.
+  stage and level. The insert takes only key-share locks on orders, which don't
+  conflict with ingestion's no-key update lock, so it never blocks ingestion.
 - **Emails are batched.** A separate beat job runs at minute 0 of every hour.
   For each store with unsent notifications it opens one tenant transaction,
   sends one email to the recipients and marks the notifications as emailed.

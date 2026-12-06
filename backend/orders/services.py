@@ -40,7 +40,9 @@ def apply_event(event: InboundEvent) -> OrderEvent:
             "tracking_code": data.get("tracking_code"),
         },
     )
-    order = Order.objects.select_for_update().get(
+    # no_key: the key never changes here, and FOR NO KEY UPDATE does not conflict with the
+    # key-share lock alert inserts take via the notification FK (that conflict deadlocked).
+    order = Order.objects.select_for_update(no_key=True).get(
         store_id=event.store_id, external_id=data["external_id"]
     )
     order_event: OrderEvent = OrderEvent.objects.create(

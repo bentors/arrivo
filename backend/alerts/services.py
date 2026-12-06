@@ -14,7 +14,8 @@ MAX_LINES = 20
 _LEVEL = {AlertLevel.AT_RISK: "em risco", AlertLevel.BREACHED: "atrasado"}
 _STAGE = {SlaStage.HANDLING: "Preparação", SlaStage.TRANSIT: "Transporte"}
 
-# One set-based insert; no row locks on clocks or orders, so it never blocks ingestion.
+# One set-based insert; it takes only key-share locks on orders (FK check), which don't conflict
+# with ingestion's no-key update lock, so it never blocks ingestion.
 # RLS scopes both the read and the write to the current tenant.
 _INSERT = """
 insert into alerts_notification (organization_id, order_id, stage, level, created_at, emailed_at)
