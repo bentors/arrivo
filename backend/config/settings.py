@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "ingestion",
     "orders",
     "sla",
+    "alerts",
     "rest_framework",
     "drf_spectacular",
 ]
