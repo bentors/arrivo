@@ -49,6 +49,9 @@ has separate owner and app roles, created only on an empty volume.
 - App: <http://localhost:5173>
 - API docs: <http://localhost:8000/api/docs/>
 
+`make seed` fills the dev database with fictional demo data (login
+`demo@arrivo.local` / `demo-arrivo-123`; re-running recreates it).
+
 Other targets: `make down`, `make logs`, `make migrate`, `make shell`.
 
 ```bash
