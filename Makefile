@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate shell schema check-schema lint typecheck test check
+.PHONY: up down logs migrate shell schema check-schema seed lint typecheck test check
 
 BACKEND = docker compose run --rm backend
 FRONTEND = docker compose run --rm --no-deps frontend
@@ -26,6 +26,9 @@ check-schema:
 	$(BACKEND) pytest tests/test_schema.py::test_committed_schema_is_current
 	$(FRONTEND) npm run gen:api
 	git diff --exit-code frontend/src/api/schema.d.ts
+
+seed:
+	$(BACKEND) python manage.py seed_demo --reset
 
 lint:
 	$(BACKEND) ruff check .
