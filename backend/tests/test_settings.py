@@ -84,3 +84,35 @@ def test_sentry_only_with_dsn(monkeypatch):
     assert calls[0]["traces_sample_rate"] == 0.05
     monkeypatch.delenv("SENTRY_DSN")
     importlib.reload(s)  # restore for other tests
+
+
+@pytest.mark.parametrize("proxies", [None, "", "0"])
+def test_production_requires_num_proxies(monkeypatch, proxies):
+    monkeypatch.setenv("DJANGO_DEBUG", "0")
+    monkeypatch.setenv("DJANGO_SECRET_KEY", "x")
+    monkeypatch.setenv("ARRIVO_FERNET_KEY", Fernet.generate_key().decode())
+    if proxies is None:
+        monkeypatch.delenv("DJANGO_NUM_PROXIES", raising=False)
+    else:
+        monkeypatch.setenv("DJANGO_NUM_PROXIES", proxies)
+    import config.settings as s
+
+    try:
+        with pytest.raises(ImproperlyConfigured, match="NUM_PROXIES"):
+            importlib.reload(s)
+    finally:
+        monkeypatch.setenv("DJANGO_DEBUG", "1")
+        importlib.reload(s)  # restore for other tests
+
+
+def test_empty_num_proxies_is_tolerated_in_debug(monkeypatch):
+    monkeypatch.setenv("DJANGO_DEBUG", "1")
+    monkeypatch.setenv("DJANGO_NUM_PROXIES", "")
+    import config.settings as s
+
+    try:
+        importlib.reload(s)
+        assert s.REST_FRAMEWORK["NUM_PROXIES"] is None
+    finally:
+        monkeypatch.delenv("DJANGO_NUM_PROXIES")
+        importlib.reload(s)

@@ -132,9 +132,14 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"{_V}.NumericPasswordValidator"},
 ]
 
+NUM_PROXIES = int(os.environ.get("DJANGO_NUM_PROXIES") or "0")
+if not DEBUG and not NUM_PROXIES:
+    # without it X-Forwarded-For is client-controlled and the per-IP throttles can be bypassed
+    raise ImproperlyConfigured("DJANGO_NUM_PROXIES must be >= 1 when DJANGO_DEBUG is not 1")
+
 REST_FRAMEWORK = {
     # Behind the reverse proxy; None keeps dev (no proxy) reading REMOTE_ADDR.
-    "NUM_PROXIES": int(os.environ.get("DJANGO_NUM_PROXIES", "0")) or None,
+    "NUM_PROXIES": NUM_PROXIES or None,
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_THROTTLE_RATES": {
