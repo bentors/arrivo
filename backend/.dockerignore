@@ -1,4 +1,6 @@
 node_modules
 dist
-__pycache__
 celerybeat-schedule*
+.env*
+**/__pycache__
+.*_cache

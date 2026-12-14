@@ -11,9 +11,15 @@ x-backend: &backend
 services:
   db:
     image: postgres:17
-    env_file: .env
+    # the superuser password (POSTGRES_PASSWORD) lives in its own file that only db reads
+    env_file: .env.db
     environment:
       POSTGRES_USER: postgres
+      POSTGRES_APP_DB: ${POSTGRES_APP_DB}
+      POSTGRES_OWNER_USER: ${POSTGRES_OWNER_USER}
+      POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
@@ -51,6 +57,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "443:443/udp"
     volumes:
       - caddy_data:/data
       - caddy_config:/config
