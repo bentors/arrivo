@@ -6,7 +6,8 @@ from django.conf import settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from accounts.models import Invite, Membership, Role, User, invite_url
+from accounts.demo import DEMO_EMAIL, VIEWER_EMAIL
+from accounts.models import Invite, Membership, Organization, Role, User, invite_url
 from tests.factories import make_org, make_user
 
 pytestmark = pytest.mark.django_db
@@ -212,3 +213,17 @@ def test_sensitive_post_parameters_on_auth_views(path: str, params: set[str]) ->
     request = APIRequestFactory().post(path, {}, format="json")
     resolve(path).func(request)
     assert set(request.sensitive_post_parameters) == params  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("email", [DEMO_EMAIL, VIEWER_EMAIL])
+def test_demo_accounts_cannot_accept_invites(email):
+    user = make_user(email)
+    org = make_org()
+    _, t1 = Invite.issue(organization=org, role=Role.VIEWER, created_by=None)
+    members = Membership.objects.count()
+    assert accept(client_for(user), t1).status_code == 403
+    assert Membership.objects.count() == members
+    _, t2 = Invite.issue(organization=None, role=Role.OWNER, created_by=None)
+    orgs = Organization.objects.count()
+    assert accept(client_for(user), t2, organization_name="X").status_code == 403
+    assert Organization.objects.count() == orgs

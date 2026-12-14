@@ -1,14 +1,19 @@
 from datetime import datetime
+from typing import Any
 
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.utils import timezone
+from rest_framework.test import APIClient
 
+from accounts.demo import VIEWER_EMAIL, VIEWER_PASSWORD
 from accounts.management.commands import seed_demo
-from accounts.models import Organization
+from accounts.models import Membership, Organization, Role, User
+from accounts.tasks import reset_demo
 from orders.models import Order
 from sla.models import ClockStatus, StageClock
+from stores.models import Store
 from tenancy.context import tenant_context
 from tests.factories import make_org, make_store
 
@@ -66,3 +71,60 @@ def test_seed_demo_on_non_business_days(monkeypatch: pytest.MonkeyPatch, now: da
     call_command("seed_demo", force=True)
     with tenant_context(Organization.objects.get(name="Loja Demo").id):
         assert Order.objects.count() >= 150
+
+
+def _login(email: str, password: str) -> tuple[APIClient, int]:
+    client = APIClient()
+    r = client.post("/api/auth/login/", {"email": email, "password": password}, format="json")
+    return client, r.status_code
+
+
+def test_seed_creates_viewer() -> None:
+    call_command("seed_demo", force=True)
+    _, status = _login(VIEWER_EMAIL, VIEWER_PASSWORD)
+    assert status == 200
+    for _ in range(2):  # the second pass is a --reset
+        viewer = User.objects.get(email=VIEWER_EMAIL)
+        memberships = Membership.objects.filter(user=viewer)
+        assert [(m.organization.name, m.role) for m in memberships] == [("Loja Demo", Role.VIEWER)]
+        call_command("seed_demo", force=True, reset=True)
+    assert User.objects.filter(email=VIEWER_EMAIL).count() == 1
+    assert Membership.objects.filter(role=Role.VIEWER).count() == 1
+
+
+def test_viewer_cannot_write() -> None:
+    call_command("seed_demo", force=True)
+    org = Organization.objects.get(name="Loja Demo")
+    with tenant_context(org.id):
+        store_id = Store.objects.first().id  # type: ignore[union-attr]
+    client, _ = _login(VIEWER_EMAIL, VIEWER_PASSWORD)
+    base = f"/api/orgs/{org.id}"
+    sla = f"{base}/stores/{store_id}/sla-policy/"
+    assert client.put(sla, {"handling": 3, "transit": 4}, format="json").status_code == 403
+    assert client.post(f"{base}/stores/{store_id}/api-keys/", {}, format="json").status_code == 403
+    assert client.post(f"{base}/invites/", {"role": "member"}, format="json").status_code == 403
+
+
+def test_reset_demo_task_disabled_by_default(settings: Any) -> None:
+    settings.DEMO_RESET = False
+    reset_demo()
+    assert not Organization.objects.filter(name="Loja Demo").exists()
+
+
+def test_reset_demo_task_recreates_with_unknown_owner_password(settings: Any) -> None:
+    settings.DEMO_RESET = True
+    reset_demo()
+    reset_demo()
+    assert Organization.objects.filter(name="Loja Demo").count() == 1
+    assert _login("demo@arrivo.local", "demo-arrivo-123")[1] == 400
+    assert _login(VIEWER_EMAIL, VIEWER_PASSWORD)[1] == 200
+
+
+def test_reset_demo_task_does_not_print_the_owner_password(
+    settings: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    settings.DEMO_RESET = True
+    monkeypatch.setattr("accounts.tasks.secrets.token_urlsafe", lambda n: "s3cret-owner-pw")
+    reset_demo()
+    out, err = capsys.readouterr()
+    assert "s3cret-owner-pw" not in out + err

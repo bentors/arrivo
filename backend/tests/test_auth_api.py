@@ -171,3 +171,14 @@ def test_login_inactive_user_returns_400():
     user.is_active = False
     user.save()
     assert login(APIClient()).status_code == 400
+
+
+@pytest.mark.parametrize("email", ["demo@arrivo.local", "visitante@arrivo.invalid"])
+def test_password_reset_skips_demo_users(django_capture_on_commit_callbacks, monkeypatch, email):
+    make_user(email, password=PW)
+    calls: list[str] = []
+    monkeypatch.setattr("accounts.views.send_password_reset_email.delay", calls.append)
+    with django_capture_on_commit_callbacks(execute=True):
+        r = APIClient().post("/api/auth/password-reset/", {"email": email}, format="json")
+    assert r.status_code == 204
+    assert calls == []

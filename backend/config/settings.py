@@ -102,6 +102,7 @@ CACHES = {
         "LOCATION": os.environ.get("REDIS_CACHE_URL", "redis://redis:6379/1"),
     }
 }
+DEMO_RESET = os.environ.get("ARRIVO_DEMO_RESET", "0") == "1"
 CELERY_TASK_ALWAYS_EAGER = os.environ.get("CELERY_TASK_ALWAYS_EAGER", "0") == "1"
 
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
@@ -166,6 +167,7 @@ CELERY_BEAT_SCHEDULE = {
         "task": "alerts.tasks.send_alert_emails",
         "schedule": crontab(minute=5),
     },
+    "reset-demo": {"task": "accounts.tasks.reset_demo", "schedule": crontab(hour=4, minute=0)},
 }
 USE_I18N = True
 USE_TZ = True

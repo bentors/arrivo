@@ -8,6 +8,7 @@ from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import transaction
 from django.utils import timezone
 
+from accounts.demo import DEMO_EMAIL, VIEWER_EMAIL, VIEWER_PASSWORD
 from accounts.models import Membership, Organization, Role, User
 from alerts.models import AlertSetting
 from ingestion.models import InboundEvent
@@ -20,7 +21,6 @@ from stores.models import ApiKey, Store
 from tenancy.context import tenant_context
 
 ORG_NAME = "Loja Demo"
-DEMO_EMAIL = "demo@arrivo.local"
 STORES = ["Aurora Casa & Decoração", "Café Serra Verde"]
 TZ = ZoneInfo("America/Sao_Paulo")
 S = ClockStatus
@@ -143,6 +143,10 @@ class Command(BaseCommand):
         user.save()
         org = Organization.objects.create(name=ORG_NAME)
         Membership.objects.create(user=user, organization=org, role=Role.OWNER)
+        viewer, _ = User.objects.get_or_create(email=VIEWER_EMAIL)
+        viewer.set_password(VIEWER_PASSWORD)
+        viewer.save()
+        Membership.objects.create(user=viewer, organization=org, role=Role.VIEWER)
 
         with tenant_context(org.id):
             stores = [
@@ -176,6 +180,7 @@ class Command(BaseCommand):
                 counts[stage] = Order.objects.filter(current_stage=stage).count()
         self.stdout.write(f"Seeded {sum(counts.values())} orders: {counts}")
         self.stdout.write(f"Login: {DEMO_EMAIL} / {options['password']}")
+        self.stdout.write(f"Viewer login: {VIEWER_EMAIL} / {VIEWER_PASSWORD}")
 
     def _ingest(
         self,

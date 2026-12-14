@@ -14,13 +14,14 @@ from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers
-from rest_framework.exceptions import APIException, NotFound, ValidationError
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from accounts.demo import DEMO_EMAIL, VIEWER_EMAIL
 from accounts.models import Invite, Membership, Organization, Role, User, invite_url
 from accounts.serializers import (
     InviteAcceptSerializer,
@@ -100,7 +101,7 @@ class PasswordResetView(APIView):
         data.is_valid(raise_exception=True)
         email = data.validated_data["email"].lower()
         user = User.objects.filter(email=email, is_active=True).first()
-        if user is not None:
+        if user is not None and email not in (DEMO_EMAIL, VIEWER_EMAIL):
             transaction.on_commit(
                 lambda: send_password_reset_email.delay(str(user.pk)), robust=True
             )
@@ -192,7 +193,14 @@ class InviteAcceptView(APIView):
 
     @extend_schema(
         request=InviteAcceptSerializer,
-        responses={200: MeSerializer, 400: Detail, 404: Detail, 409: Detail, 410: Detail},
+        responses={
+            200: MeSerializer,
+            400: Detail,
+            403: Detail,
+            404: Detail,
+            409: Detail,
+            410: Detail,
+        },
     )
     @sensitive_variables()
     def post(self, request: Request) -> Response:
@@ -201,6 +209,8 @@ class InviteAcceptView(APIView):
         v = data.validated_data
         invite = _usable_invite(v["token"], lock=True)
         org = invite.organization
+        if request.user.is_authenticated and request.user.email in (DEMO_EMAIL, VIEWER_EMAIL):
+            raise PermissionDenied("Demo accounts cannot accept invites.")
         if org is None and not v.get("organization_name"):
             raise ValidationError({"detail": "organization_name is required."})
 

@@ -177,6 +177,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/Detail'
           description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
         '404':
           content:
             application/json:
