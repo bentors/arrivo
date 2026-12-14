@@ -7,7 +7,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework.authentication import BaseAuthentication
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, Throttled
 from rest_framework.request import Request
 from rest_framework.throttling import SimpleRateThrottle
 
@@ -18,10 +18,47 @@ from stores.models import ApiKey
 LAST_USED_RESOLUTION = timedelta(minutes=1)
 
 
+class FailedAuthThrottle(SimpleRateThrottle):
+    """Counts failed signature auth per client IP; only failures are recorded."""
+
+    scope = "events_auth_fail"
+    num_requests: int  # set by SimpleRateThrottle.__init__; missing from the stubs
+    duration: int
+
+    def get_cache_key(self, request: Request, view: Any) -> str | None:
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+    def _load(self, request: Request) -> None:
+        self.key = self.get_cache_key(request, None)
+        self.history = self.cache.get(self.key, [])
+        self.now = self.timer()
+        while self.history and self.history[-1] <= self.now - self.duration:
+            self.history.pop()
+
+    def check(self, request: Request) -> None:
+        self._load(request)
+        if len(self.history) >= self.num_requests:
+            raise Throttled(wait=self.wait())
+
+    def record(self, request: Request) -> None:
+        self._load(request)
+        self.history.insert(0, self.now)
+        self.cache.set(self.key, self.history, self.duration)
+
+
 class SignatureAuthentication(BaseAuthentication):
     """Authenticates a request by the HMAC signature of its exact raw body."""
 
     def authenticate(self, request: Request) -> tuple[AnonymousUser, ApiKey] | None:
+        throttle = FailedAuthThrottle()
+        throttle.check(request)
+        try:
+            return self._authenticate(request)
+        except AuthenticationFailed:
+            throttle.record(request)
+            raise
+
+    def _authenticate(self, request: Request) -> tuple[AnonymousUser, ApiKey] | None:
         key_id = request.headers.get("X-Arrivo-Key-Id")
         timestamp = request.headers.get("X-Arrivo-Timestamp")
         signature = request.headers.get("X-Arrivo-Signature")

@@ -1,8 +1,12 @@
 import os
 from pathlib import Path
 
+import sentry_sdk
 from celery.schedules import crontab
+from cryptography.fernet import Fernet
 from django.core.exceptions import ImproperlyConfigured
+from sentry_sdk.integrations.celery import CeleryIntegration
+from sentry_sdk.integrations.django import DjangoIntegration
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -19,6 +23,11 @@ if not FERNET_KEY:
     if not DEBUG:
         raise ImproperlyConfigured("ARRIVO_FERNET_KEY is required when DJANGO_DEBUG is not 1")
     FERNET_KEY = "xlp9jASZVgkBFTivBXMS9jXX3rmu3mEWnDZlmK8PUao="  # noqa: S105
+if not DEBUG:
+    try:
+        Fernet(FERNET_KEY)
+    except ValueError as exc:  # binascii.Error is a ValueError
+        raise ImproperlyConfigured("ARRIVO_FERNET_KEY is not a valid Fernet key") from exc
 
 ALLOWED_HOSTS = [
     h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if h.strip()
@@ -74,6 +83,7 @@ DATABASES = {
         "HOST": os.environ.get("POSTGRES_HOST", "db"),
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
         "ATOMIC_REQUESTS": True,
+        "OPTIONS": {"connect_timeout": 5},
     }
 }
 
@@ -84,15 +94,35 @@ FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173").rstrip("/
 REDIS_URL = os.environ.get("REDIS_URL", "redis://redis:6379/0")
 
 CELERY_BROKER_URL = REDIS_URL
+
+# Shared by all gunicorn workers (throttle counters); db 1, the Celery broker uses db 0.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": os.environ.get("REDIS_CACHE_URL", "redis://redis:6379/1"),
+    }
+}
+DEMO_RESET = os.environ.get("ARRIVO_DEMO_RESET", "0") == "1"
 CELERY_TASK_ALWAYS_EAGER = os.environ.get("CELERY_TASK_ALWAYS_EAGER", "0") == "1"
 
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_HSTS_SECONDS = 3600
+CSRF_TRUSTED_ORIGINS = [
+    o.strip() for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()
+]
 
 EMAIL_BACKEND = os.environ.get(
     "DJANGO_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
 )
 EMAIL_TIMEOUT = 20
-DEFAULT_FROM_EMAIL = "Arrivo <no-reply@arrivo.local>"
+EMAIL_HOST = os.environ.get("DJANGO_EMAIL_HOST", "localhost")
+EMAIL_PORT = int(os.environ.get("DJANGO_EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("DJANGO_EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("DJANGO_EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = True
+DEFAULT_FROM_EMAIL = os.environ.get("DJANGO_DEFAULT_FROM_EMAIL", "Arrivo <no-reply@arrivo.local>")
 
 _V = "django.contrib.auth.password_validation"
 AUTH_PASSWORD_VALIDATORS = [
@@ -102,10 +132,14 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"{_V}.NumericPasswordValidator"},
 ]
 
-# ponytail: per-process throttle counters; move CACHES to Redis when gunicorn runs
-# several workers (phase 5). Behind the phase 5 proxy also set DRF NUM_PROXIES, otherwise
-# every client shares one throttle counter.
+NUM_PROXIES = int(os.environ.get("DJANGO_NUM_PROXIES") or "0")
+if not DEBUG and not NUM_PROXIES:
+    # without it X-Forwarded-For is client-controlled and the per-IP throttles can be bypassed
+    raise ImproperlyConfigured("DJANGO_NUM_PROXIES must be >= 1 when DJANGO_DEBUG is not 1")
+
 REST_FRAMEWORK = {
+    # Behind the reverse proxy; None keeps dev (no proxy) reading REMOTE_ADDR.
+    "NUM_PROXIES": NUM_PROXIES or None,
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_THROTTLE_RATES": {
@@ -113,6 +147,7 @@ REST_FRAMEWORK = {
         "password_reset": "5/min",
         "invite": "10/min",
         "events": "600/min",
+        "events_auth_fail": "20/min",
     },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
@@ -137,6 +172,7 @@ CELERY_BEAT_SCHEDULE = {
         "task": "alerts.tasks.send_alert_emails",
         "schedule": crontab(minute=5),
     },
+    "reset-demo": {"task": "accounts.tasks.reset_demo", "schedule": crontab(hour=4, minute=0)},
 }
 USE_I18N = True
 USE_TZ = True
@@ -152,3 +188,17 @@ SPECTACULAR_SETTINGS = {
         "ClockStatusEnum": "sla.models.ClockStatus",
     },
 }
+
+if os.environ.get("SENTRY_DSN"):
+    sentry_sdk.init(
+        dsn=os.environ["SENTRY_DSN"],
+        integrations=[DjangoIntegration(), CeleryIntegration()],
+        data_collection={
+            "user_info": False,
+            "cookies": {"mode": "off"},
+            "http_bodies": [],
+            "stack_frame_variables": False,
+        },
+        traces_sample_rate=0.05,
+        environment=os.environ.get("SENTRY_ENVIRONMENT", "production"),
+    )

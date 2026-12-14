@@ -50,7 +50,8 @@ has separate owner and app roles, created only on an empty volume.
 - API docs: <http://localhost:8000/api/docs/>
 
 `make seed` fills the dev database with fictional demo data (login
-`demo@arrivo.local` / `demo-arrivo-123`; re-running recreates it).
+`demo@arrivo.local` / `demo-arrivo-123`, plus a read-only viewer login
+`visitante@arrivo.invalid` / `arrivo-demo`; re-running recreates it).
 
 Other targets: `make down`, `make logs`, `make migrate`, `make shell`.
 

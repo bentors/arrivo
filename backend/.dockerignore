@@ -1,0 +1,6 @@
+node_modules
+dist
+celerybeat-schedule*
+.env*
+**/__pycache__
+.*_cache

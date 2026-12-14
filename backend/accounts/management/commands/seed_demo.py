@@ -1,4 +1,5 @@
 import random
+import secrets
 from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -8,6 +9,7 @@ from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import transaction
 from django.utils import timezone
 
+from accounts.demo import DEMO_EMAIL, VIEWER_EMAIL, VIEWER_PASSWORD
 from accounts.models import Membership, Organization, Role, User
 from alerts.models import AlertSetting
 from ingestion.models import InboundEvent
@@ -20,7 +22,6 @@ from stores.models import ApiKey, Store
 from tenancy.context import tenant_context
 
 ORG_NAME = "Loja Demo"
-DEMO_EMAIL = "demo@arrivo.local"
 STORES = ["Aurora Casa & Decoração", "Café Serra Verde"]
 TZ = ZoneInfo("America/Sao_Paulo")
 S = ClockStatus
@@ -41,6 +42,10 @@ SCENARIOS = {
 }
 
 
+def _now() -> datetime:
+    return timezone.now().replace(second=0, microsecond=0)
+
+
 def _hours(rng: random.Random, lo: float, hi: float) -> timedelta:
     return timedelta(minutes=rng.randint(int(lo * 60), int(hi * 60)))
 
@@ -58,6 +63,10 @@ def _start_with_status(
             started_at=start, due_at=due, finished_at=None, canceled=False, now=now
         ) == (status):
             found.append(start)
+    if not found and status == S.AT_RISK:
+        # the at-risk window is the last fifth of a span that ends on a business day, so on a
+        # weekend or holiday no open clock is at risk: show an on-track one instead
+        return _start_with_status(rng, now, stage, S.ON_TRACK, max_days)
     return rng.choice(found)
 
 
@@ -110,7 +119,9 @@ class Command(BaseCommand):
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument("--reset", action="store_true", help="delete the demo org first")
         parser.add_argument("--force", action="store_true", help="run even when DEBUG is off")
-        parser.add_argument("--password", default="demo-arrivo-123", help="demo user password")
+        parser.add_argument(
+            "--password", help="owner password (default: dev password in DEBUG, random otherwise)"
+        )
         parser.add_argument("--seed", type=int, default=42)
 
     def handle(self, *args: Any, **options: Any) -> None:
@@ -122,6 +133,9 @@ class Command(BaseCommand):
         ).first()
         if existing and not options["reset"]:
             raise CommandError(f'"{ORG_NAME}" already exists. Use --reset to recreate it.')
+        if not options["password"]:
+            # the dev default is public: outside DEBUG the owner gets a random, unprinted one
+            options["password"] = "demo-arrivo-123" if settings.DEBUG else secrets.token_urlsafe(24)
         with transaction.atomic():
             if existing:
                 self._delete(existing)
@@ -129,12 +143,16 @@ class Command(BaseCommand):
 
     def _seed(self, options: dict[str, Any]) -> None:
         rng = random.Random(options["seed"])  # noqa: S311 - fixture data, not security
-        now = timezone.now().replace(second=0, microsecond=0)
+        now = _now()
         user, _ = User.objects.get_or_create(email=DEMO_EMAIL)
         user.set_password(options["password"])
         user.save()
         org = Organization.objects.create(name=ORG_NAME)
         Membership.objects.create(user=user, organization=org, role=Role.OWNER)
+        viewer, _ = User.objects.get_or_create(email=VIEWER_EMAIL)
+        viewer.set_password(VIEWER_PASSWORD)
+        viewer.save()
+        Membership.objects.create(user=viewer, organization=org, role=Role.VIEWER)
 
         with tenant_context(org.id):
             stores = [
@@ -167,7 +185,9 @@ class Command(BaseCommand):
             for stage in ("placed", "paid", "shipped", "delivered", "canceled"):
                 counts[stage] = Order.objects.filter(current_stage=stage).count()
         self.stdout.write(f"Seeded {sum(counts.values())} orders: {counts}")
-        self.stdout.write(f"Login: {DEMO_EMAIL} / {options['password']}")
+        if settings.DEBUG:
+            self.stdout.write(f"Login: {DEMO_EMAIL} / {options['password']}")
+        self.stdout.write(f"Viewer login: {VIEWER_EMAIL} / {VIEWER_PASSWORD}")
 
     def _ingest(
         self,

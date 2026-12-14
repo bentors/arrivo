@@ -79,6 +79,8 @@ export function AcceptInvitePage() {
         setError(NOT_FOUND);
       } else if (response.status === 409) {
         setError("Você já participa desta organização.");
+      } else if (response.status === 403) {
+        setError("Contas de demonstração não podem aceitar convites.");
       } else if (response.status === 400) {
         setError(
           (errBody as { detail?: unknown } | undefined)?.detail === EMAIL_TAKEN
