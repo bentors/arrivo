@@ -128,3 +128,22 @@ def test_reset_demo_task_does_not_print_the_owner_password(
     reset_demo()
     out, err = capsys.readouterr()
     assert "s3cret-owner-pw" not in out + err
+
+
+def test_seed_without_password_outside_debug_is_random_and_unprinted(
+    settings: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    settings.DEBUG = False
+    call_command("seed_demo", force=True)
+    out = capsys.readouterr().out
+    assert _login("demo@arrivo.local", "demo-arrivo-123")[1] == 400
+    assert "demo@arrivo.local" not in out
+
+
+def test_seed_without_password_in_debug_uses_the_dev_default(
+    settings: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    settings.DEBUG = True
+    call_command("seed_demo")
+    assert _login("demo@arrivo.local", "demo-arrivo-123")[1] == 200
+    assert "demo@arrivo.local / demo-arrivo-123" in capsys.readouterr().out

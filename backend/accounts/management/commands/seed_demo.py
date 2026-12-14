@@ -1,4 +1,5 @@
 import random
+import secrets
 from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -118,7 +119,9 @@ class Command(BaseCommand):
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument("--reset", action="store_true", help="delete the demo org first")
         parser.add_argument("--force", action="store_true", help="run even when DEBUG is off")
-        parser.add_argument("--password", default="demo-arrivo-123", help="demo user password")
+        parser.add_argument(
+            "--password", help="owner password (default: dev password in DEBUG, random otherwise)"
+        )
         parser.add_argument("--seed", type=int, default=42)
 
     def handle(self, *args: Any, **options: Any) -> None:
@@ -130,6 +133,9 @@ class Command(BaseCommand):
         ).first()
         if existing and not options["reset"]:
             raise CommandError(f'"{ORG_NAME}" already exists. Use --reset to recreate it.')
+        if not options["password"]:
+            # the dev default is public: outside DEBUG the owner gets a random, unprinted one
+            options["password"] = "demo-arrivo-123" if settings.DEBUG else secrets.token_urlsafe(24)
         with transaction.atomic():
             if existing:
                 self._delete(existing)
@@ -179,7 +185,8 @@ class Command(BaseCommand):
             for stage in ("placed", "paid", "shipped", "delivered", "canceled"):
                 counts[stage] = Order.objects.filter(current_stage=stage).count()
         self.stdout.write(f"Seeded {sum(counts.values())} orders: {counts}")
-        self.stdout.write(f"Login: {DEMO_EMAIL} / {options['password']}")
+        if settings.DEBUG:
+            self.stdout.write(f"Login: {DEMO_EMAIL} / {options['password']}")
         self.stdout.write(f"Viewer login: {VIEWER_EMAIL} / {VIEWER_PASSWORD}")
 
     def _ingest(
