@@ -1,5 +1,10 @@
 x-backend: &backend
-  build: ./backend
+  build:
+    context: ./backend
+    args:
+      INSTALL_DEV: 1
+  # Bind-mounted source on Windows/macOS: keep writes working as before.
+  user: root
   volumes:
     - ./backend:/app
   environment:
