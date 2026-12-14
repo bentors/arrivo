@@ -122,7 +122,7 @@ cookies with CSRF protection. No JWT.
 arrivo/
 ├── backend/          Django project (config/) and apps
 ├── frontend/         Vite + React + TS dashboard
-├── deploy/           production compose file, Caddyfile, backup script
+├── compose.prod.yaml production stack (images from GHCR)
 ├── docs/
 │   ├── architecture.md   this document
 │   └── adr/              one file per significant decision
@@ -461,9 +461,47 @@ Risks and answers:
 A `seed_demo` management command creates a demo organization with fictional
 stores and a few hundred orders spread across stages and SLA states. It lives
 in the production database as an ordinary tenant, so RLS isolates it like any
-other. The demo user has a `viewer` role enforced by the API (every write is
-refused server side). The nightly reset deletes and recreates only the demo
-organization, selected by a fixed id.
+other. The public login is `visitante@arrivo.invalid` / `arrivo-demo`, a
+`viewer` enforced by the API (every write is refused server side). The demo
+also has an owner account whose password is not public. With
+`ARRIVO_DEMO_RESET=1`, the Celery task `accounts.tasks.reset_demo` runs at
+04:00 and recreates only the demo organization, giving the owner a random
+password that is never logged. Password reset emails are skipped for the demo
+addresses. In production the demo is seeded only through the `reset_demo` task;
+never run `seed_demo` there with a known password (without `--password` it
+uses a random one outside DEBUG).
+
+### Production stack
+
+`compose.prod.yaml` runs Postgres, Redis and the backend image three times
+(`api` under gunicorn, Celery `worker` and `beat`), plus the web image:
+Caddy serving the built SPA and proxying `/api` to the backend. Only Caddy
+publishes ports (80 and 443); everything else stays on the internal network.
+The backend runs as a non-root user (uid 1000). CI builds both images for
+arm64 and pushes `ghcr.io/bentors/arrivo-backend` and
+`ghcr.io/bentors/arrivo-web` to GHCR on every push to `main` (`images` job in
+`ci.yml`). The step-by-step runbook, `docs/deploy.md`, comes in phase 5b.
+
+All configuration comes from the environment; `.env.prod.example` lists every
+variable. Settings refuse to start on three bad setups rather than run weakly (the other
+variables are not validated at startup):
+
+- `DJANGO_SECRET_KEY` must be set outside DEBUG.
+- The Fernet key must be valid.
+- `DJANGO_NUM_PROXIES` must be at least 1 outside DEBUG. Behind Caddy, `1` makes the client IP the one Caddy saw,
+  so per-IP limits are not spoofable through `X-Forwarded-For`.
+- Throttle counters live in Redis (cache database 1) so all gunicorn workers
+  share them. The database connection has a connect timeout.
+- HSTS and the proxy SSL header are on, and `CSRF_TRUSTED_ORIGINS` is set
+  from the environment.
+- Email goes through SMTP settings from the environment (Brevo).
+- Sentry starts only when a DSN is set. It never receives user info,
+  cookies, HTTP request bodies or local variables.
+
+Failed signature authentication on `POST /api/v1/events` is limited to 20 per
+minute per client IP; past that the IP gets `429` until the window passes.
+A sender whose clock is skewed beyond the 5-minute tolerance can therefore
+lock its own IP out for about a minute.
 
 ## 15. Testing and CI
 
