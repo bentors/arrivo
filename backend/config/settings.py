@@ -138,6 +138,7 @@ REST_FRAMEWORK = {
         "password_reset": "5/min",
         "invite": "10/min",
         "events": "600/min",
+        "events_auth_fail": "20/min",
     },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }

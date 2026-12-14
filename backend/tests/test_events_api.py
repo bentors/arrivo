@@ -37,6 +37,7 @@ def post_event(
     body: dict[str, Any] | list[Any] | bytes,
     ts: int | None = None,
     sig: str | None = None,
+    **extra: Any,
 ) -> Any:
     raw = body if isinstance(body, bytes) else json.dumps(body).encode()
     stamp = str(int(time.time()) if ts is None else ts)
@@ -47,6 +48,7 @@ def post_event(
         HTTP_X_ARRIVO_KEY_ID=key.key_id,
         HTTP_X_ARRIVO_TIMESTAMP=stamp,
         HTTP_X_ARRIVO_SIGNATURE=sig if sig is not None else sign(secret, stamp, raw),
+        **extra,
     )
 
 
@@ -370,6 +372,41 @@ def test_events_throttled_per_key(
     assert post_event(c, k, s, valid_body("e3")).status_code == 429
     k2, s2 = make_api_key(world["store"])
     assert post_event(c, k2, s2, valid_body("e4")).status_code == 202
+
+
+def _fail_auth(world: dict[str, Any], n: int, ip: str) -> None:
+    for _ in range(n):
+        r = post_event(
+            world["client"],
+            world["key"],
+            world["secret"],
+            valid_body(),
+            sig="sha256=" + "0" * 64,
+            REMOTE_ADDR=ip,
+        )
+        assert r.status_code == 401
+
+
+def test_failed_auth_throttled_per_ip(world: dict[str, Any], enqueue: MagicMock) -> None:
+    _fail_auth(world, 20, "10.0.0.1")
+    r = post_event(
+        world["client"], world["key"], world["secret"], valid_body(), REMOTE_ADDR="10.0.0.1"
+    )
+    assert r.status_code == 429
+
+
+def test_failed_auth_throttle_is_per_ip(world: dict[str, Any], enqueue: MagicMock) -> None:
+    _fail_auth(world, 20, "10.0.0.1")
+    r = post_event(
+        world["client"], world["key"], world["secret"], valid_body(), REMOTE_ADDR="10.0.0.2"
+    )
+    assert r.status_code == 202
+
+
+def test_successful_requests_do_not_count(world: dict[str, Any], enqueue: MagicMock) -> None:
+    for i in range(25):
+        r = post_event(world["client"], world["key"], world["secret"], valid_body(f"e{i}"))
+        assert r.status_code == 202
 
 
 def test_last_used_at_updated(world: dict[str, Any], enqueue: MagicMock) -> None:
