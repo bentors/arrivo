@@ -112,7 +112,8 @@ def test_stale_timestamp_rejected(world: dict[str, Any], enqueue: MagicMock) -> 
         r = post_event(world["client"], world["key"], world["secret"], valid_body(), ts=ts)
         assert r.status_code == 401
         assert r.json() == {"detail": "Timestamp out of range."}
-    r = post_event(world["client"], world["key"], world["secret"], valid_body(), ts=now - 299)
+    fresh = int(time.time()) - 290  # recomputed: a slow runner must not drift past the window
+    r = post_event(world["client"], world["key"], world["secret"], valid_body(), ts=fresh)
     assert r.status_code == 202
 
 
