@@ -10,6 +10,7 @@ dependencies = [
     "celery[redis]>=5.5",
     "cryptography>=50.0.2",
     "holidays>=0.109",
+    "sentry-sdk[celery,django]>=3",
 ]
 
 [dependency-groups]

@@ -59,3 +59,28 @@ def test_production_security_settings(monkeypatch):
     monkeypatch.delenv("DJANGO_NUM_PROXIES")
     monkeypatch.delenv("DJANGO_CSRF_TRUSTED_ORIGINS")
     importlib.reload(s)  # restore for other tests
+
+
+def test_sentry_only_with_dsn(monkeypatch):
+    import sentry_sdk
+
+    import config.settings as s
+
+    calls = []
+    monkeypatch.setattr(sentry_sdk, "init", lambda **kw: calls.append(kw))
+    monkeypatch.delenv("SENTRY_DSN", raising=False)
+    importlib.reload(s)
+    assert calls == []
+
+    monkeypatch.setenv("SENTRY_DSN", "https://k@o0.ingest.sentry.io/0")
+    importlib.reload(s)
+    assert len(calls) == 1
+    dc = calls[0]["data_collection"]
+    assert dc["user_info"] is False
+    assert dc["stack_frame_variables"] is False
+    assert dc["cookies"] == {"mode": "off"}
+    assert dc["http_bodies"] == []
+    assert "send_default_pii" not in calls[0]
+    assert calls[0]["traces_sample_rate"] == 0.05
+    monkeypatch.delenv("SENTRY_DSN")
+    importlib.reload(s)  # restore for other tests

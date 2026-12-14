@@ -1,9 +1,12 @@
 import os
 from pathlib import Path
 
+import sentry_sdk
 from celery.schedules import crontab
 from cryptography.fernet import Fernet
 from django.core.exceptions import ImproperlyConfigured
+from sentry_sdk.integrations.celery import CeleryIntegration
+from sentry_sdk.integrations.django import DjangoIntegration
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -178,3 +181,17 @@ SPECTACULAR_SETTINGS = {
         "ClockStatusEnum": "sla.models.ClockStatus",
     },
 }
+
+if os.environ.get("SENTRY_DSN"):
+    sentry_sdk.init(
+        dsn=os.environ["SENTRY_DSN"],
+        integrations=[DjangoIntegration(), CeleryIntegration()],
+        data_collection={
+            "user_info": False,
+            "cookies": {"mode": "off"},
+            "http_bodies": [],
+            "stack_frame_variables": False,
+        },
+        traces_sample_rate=0.05,
+        environment=os.environ.get("SENTRY_ENVIRONMENT", "production"),
+    )
