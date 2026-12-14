@@ -41,6 +41,10 @@ SCENARIOS = {
 }
 
 
+def _now() -> datetime:
+    return timezone.now().replace(second=0, microsecond=0)
+
+
 def _hours(rng: random.Random, lo: float, hi: float) -> timedelta:
     return timedelta(minutes=rng.randint(int(lo * 60), int(hi * 60)))
 
@@ -58,6 +62,10 @@ def _start_with_status(
             started_at=start, due_at=due, finished_at=None, canceled=False, now=now
         ) == (status):
             found.append(start)
+    if not found and status == S.AT_RISK:
+        # the at-risk window is the last fifth of a span that ends on a business day, so on a
+        # weekend or holiday no open clock is at risk: show an on-track one instead
+        return _start_with_status(rng, now, stage, S.ON_TRACK, max_days)
     return rng.choice(found)
 
 
@@ -129,7 +137,7 @@ class Command(BaseCommand):
 
     def _seed(self, options: dict[str, Any]) -> None:
         rng = random.Random(options["seed"])  # noqa: S311 - fixture data, not security
-        now = timezone.now().replace(second=0, microsecond=0)
+        now = _now()
         user, _ = User.objects.get_or_create(email=DEMO_EMAIL)
         user.set_password(options["password"])
         user.save()
